@@ -1,0 +1,1287 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#050814">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="קליע למטרה">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>קליע למטרה – לימוד אנגלית</title>
+<meta name="claude:search" content="משחק ירי ללימוד אוצר מילים באנגלית, בעברית: מילה מופיעה בראש המסך ועל מטרות נעות כתובים תרגומים. מכוונים תותח ויורים על המטרה עם התרגום הנכון כדי לצבור נקודות, עם רצף נקודות מוכפל ושלבים מהירים יותר. אפשר לבחור רשימות מילים ולשחק דו־קרב מול חבר באמצעות קוד חדר. נראה כמו מטווח ארקייד כהה, בסגנון כרטיסיות מילים או משחק הכנה למבחן אנגלית.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#050814; --panel:rgba(10,16,40,.9); --line:rgba(140,170,255,.28);
+    --text:#eaf0ff; --muted:#9db0e6; --red:#ff5a5a; --green:#46e08a; --gold:#ffcf3f; --accent:#4da3ff;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:var(--bg);overflow:hidden;
+    font-family:'Heebo',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;color:var(--text);
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  html,body{overscroll-behavior:none;touch-action:manipulation}
+  body{display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  #wrap{position:relative;width:min(100vw,133.33vh);width:min(100vw,calc(100dvh*4/3));max-height:100%;aspect-ratio:4/3;
+    container-type:inline-size;background:#0b1330;box-shadow:0 0 60px rgba(60,110,255,.18)}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair;touch-action:none}
+  .hidden{display:none !important}
+  /* portrait / phone: fill the whole screen like an app */
+  #wrap.portrait{width:100%;height:100%;max-height:none;aspect-ratio:auto;box-shadow:none}
+  .portrait #hud{font-size:clamp(11px,3cqw,18px);gap:.8cqw;padding:1.6cqw 1.6cqw}
+  .portrait .stat{min-width:3.3em;padding:.3em .5em}
+  .portrait #sBest,.portrait #fs{display:none}
+  .portrait #banner{top:14.5cqw;font-size:clamp(11px,3.4cqw,20px);max-width:92cqw}
+  .portrait #fb{font-size:clamp(11px,3cqw,18px);max-width:36cqw;bottom:3cqw}
+  .portrait .card{font-size:clamp(11px,3.1cqw,19px);width:94%}
+  .portrait #count{font-size:40cqw}
+
+  #hud{position:absolute;top:0;left:0;right:0;display:flex;gap:1.1cqw;padding:1.4cqw 1.6cqw;
+    pointer-events:none;align-items:stretch;font-size:clamp(11px,2.4cqw,21px)}
+  .stat{background:rgba(8,13,36,.62);border:1px solid var(--line);border-radius:.8em;padding:.35em .7em;
+    backdrop-filter:blur(4px);min-width:4.2em;text-align:center;line-height:1.15}
+  .stat small{display:block;font-size:.62em;color:var(--muted);max-width:7em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0 auto}
+  .stat b{font-size:1.3em;font-weight:900;font-variant-numeric:tabular-nums}
+  #sTime.low b{color:var(--red);animation:pulse .5s infinite alternate}
+  #sCombo b{color:var(--gold);direction:ltr;unicode-bidi:isolate;display:inline-block}
+  #sOpp{border-color:rgba(255,154,61,.7)}
+  #sOpp b{color:#ffb35c}
+  .grow{flex:1}
+  #mute,#fs{pointer-events:auto;cursor:pointer;background:rgba(8,13,36,.62);border:1px solid var(--line);color:var(--text);
+    border-radius:.8em;padding:0 .8em;font-size:1.1em;font-family:inherit}
+  @keyframes pulse{from{opacity:1}to{opacity:.45}}
+
+  #banner{position:absolute;top:9.4cqw;left:50%;transform:translateX(-50%);z-index:3;text-align:center;
+    pointer-events:none;font-size:clamp(11px,2.4cqw,21px);min-width:11em;max-width:68cqw;
+    background:rgba(8,13,36,.8);border:1px solid var(--line);border-radius:1em;padding:.3em 1.4em .4em;
+    backdrop-filter:blur(4px);box-shadow:0 8px 30px rgba(0,0,0,.35)}
+  #bLabel{font-size:.7em;color:var(--muted)}
+  #bWord{font-size:1.9em;font-weight:900;line-height:1.1;color:#fff;display:inline-block;overflow-wrap:anywhere}
+  #bWord.long{font-size:1.35em}
+  #banner.pop #bWord{animation:pop .35s ease-out}
+  @keyframes pop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
+  #spk{pointer-events:auto;cursor:pointer;margin-inline-start:.4em;background:rgba(255,255,255,.1);border:1px solid var(--line);
+    color:var(--text);border-radius:.6em;font-size:.9em;padding:.1em .45em;vertical-align:middle;font-family:inherit}
+
+  #fb{position:absolute;bottom:1.8cqw;right:2cqw;max-width:34cqw;z-index:3;pointer-events:none;
+    font-size:clamp(11px,2.4cqw,21px);font-weight:700;padding:.35em .9em;border-radius:.8em;
+    background:rgba(8,13,36,.88);border:1px solid var(--line);opacity:0;transition:opacity .2s}
+  #fb.show{opacity:1}
+  #fb.ok{border-color:var(--green);color:var(--green)}
+  #fb.bad{border-color:var(--red);color:#ff9a9a}
+  #fb span{color:#fff}
+
+  #count{position:absolute;inset:0;z-index:7;display:flex;align-items:center;justify-content:center;pointer-events:none;
+    font-size:22cqw;font-weight:900;color:#fff;text-shadow:0 0 40px rgba(77,163,255,.9)}
+
+  .screen{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at center,rgba(5,8,20,.55),rgba(5,8,20,.92));z-index:5}
+  .card{width:min(92%,38em);max-height:97%;overflow:auto;text-align:center;background:var(--panel);border:1px solid var(--line);
+    border-radius:1.2em;padding:1.1em 1.5em;font-size:clamp(10px,2.2cqw,19px);box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  .card h1{margin:.05em 0 .05em;font-size:2.3em;font-weight:900;
+    background:linear-gradient(180deg,#fff,#8fb4ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .card h2{margin:0 0 .3em;font-size:1.05em;font-weight:700;color:var(--gold)}
+  .card h3{margin:.7em 0 .3em;font-size:.9em;font-weight:700;color:var(--muted)}
+  .card p{margin:.4em 0;color:var(--muted);line-height:1.5}
+  .legend{display:flex;justify-content:center;gap:.5em;flex-wrap:wrap;margin:.5em 0;font-size:.88em}
+  .legend span{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:.7em;padding:.15em .65em}
+  .legend .ok{color:var(--green)} .legend .bad{color:#ff9a9a}
+  .row{display:flex;gap:.45em;justify-content:center;flex-wrap:wrap}
+  .opt{font:inherit;font-weight:700;color:var(--text);cursor:pointer;background:rgba(255,255,255,.06);
+    border:1px solid var(--line);border-radius:.8em;padding:.4em .8em;text-align:center;flex:1 1 9em}
+  .opt small{display:block;font-weight:400;color:var(--muted);font-size:.78em}
+  #sets .opt{flex:1 1 6.5em}
+  .opt.on{background:rgba(77,163,255,.22);border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+  .chk{display:flex;gap:.5em;align-items:center;justify-content:center;margin:.6em 0 .2em;color:var(--muted);font-size:.9em;cursor:pointer}
+  .chk input{width:1.1em;height:1.1em;accent-color:var(--accent)}
+  button.go{margin-top:.5em;font:inherit;font-weight:900;font-size:1.2em;color:#04122e;cursor:pointer;
+    background:linear-gradient(180deg,#8fd0ff,#4da3ff);border:0;border-radius:.8em;padding:.4em 1.6em;
+    box-shadow:0 5px 0 #2a6fbf,0 10px 22px rgba(77,163,255,.35);transition:transform .08s,box-shadow .08s}
+  button.go:active{transform:translateY(4px);box-shadow:0 1px 0 #2a6fbf}
+  button.go.alt{background:linear-gradient(180deg,#ffc98f,#ff9a3d);box-shadow:0 5px 0 #c26a14,0 10px 22px rgba(255,154,61,.3)}
+  button.go.alt:active{box-shadow:0 1px 0 #c26a14}
+  button.go:disabled{opacity:.5;cursor:default}
+  button.ghost{font:inherit;color:var(--muted);cursor:pointer;background:none;
+    border:1px solid var(--line);border-radius:.8em;padding:.45em 1em;margin-top:.5em}
+  .btns{display:flex;gap:.6em;justify-content:center;flex-wrap:wrap;align-items:center}
+  input[type=text],input[type=tel]{font:inherit;font-weight:700;color:var(--text);background:rgba(255,255,255,.08);
+    border:1px solid var(--line);border-radius:.7em;padding:.4em .7em;text-align:center;width:11em;
+    -webkit-user-select:text;user-select:text}
+  input:focus{outline:2px solid var(--accent)}
+  .final{font-size:3em;font-weight:900;color:var(--gold);line-height:1;margin:.1em 0;font-variant-numeric:tabular-nums}
+  .grid3{display:grid;grid-template-columns:repeat(4,1fr);gap:.5em;margin:.6em 0}
+  .grid3 div{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:.8em;padding:.4em .2em}
+  .grid3 small{display:block;color:var(--muted);font-size:.7em}
+  .grid3 b{font-size:1.2em;font-weight:900}
+  #record{color:var(--gold);font-weight:900;min-height:1.3em;margin:.2em 0}
+  #missed h3{margin:.5em 0 .3em}
+  #missed .chips{display:flex;flex-wrap:wrap;gap:.4em;justify-content:center}
+  #missed .chips span{background:rgba(255,90,90,.12);border:1px solid rgba(255,90,90,.4);border-radius:.7em;padding:.15em .65em;font-size:.9em}
+  #missed .chips bdi{font-weight:900;color:#fff}
+  .kbd{font-size:.8em;opacity:.8}
+
+  .code{font-size:3em;font-weight:900;letter-spacing:.2em;color:var(--gold);direction:ltr;margin:.1em 0;
+    -webkit-user-select:text;user-select:text}
+  .plist{display:grid;gap:.4em;margin:.5em 0}
+  .plist div{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:.8em;padding:.45em .8em;
+    display:flex;justify-content:space-between;gap:.5em}
+  .plist .st{color:var(--muted)} .plist .st.ok{color:var(--green)}
+  #dMsg{min-height:1.3em;color:#ffb0b0;margin-top:.4em;font-size:.92em}
+  #duelRes{font-size:1.15em;font-weight:900;margin:.4em 0}
+  #duelRes.win{color:var(--green)} #duelRes.lose{color:#ff9a9a} #duelRes.tie{color:var(--gold)}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c"></canvas>
+
+  <div id="hud">
+    <div class="stat"><small>ניקוד</small><b id="vScore">0</b></div>
+    <div class="stat" id="sTime"><small id="sTimeLbl">חיים</small><b id="vTime">❤️❤️❤️❤️❤️</b></div>
+    <div class="stat" id="sCombo"><small>רצף</small><b id="vCombo">×1</b></div>
+    <div class="stat"><small>שלב</small><b id="vLevel">1</b></div>
+    <div class="stat hidden" id="sOpp"><small id="oppName">חבר</small><b id="vOpp">0</b></div>
+    <div class="grow"></div>
+    <div class="stat" id="sBest"><small>שיא</small><b id="vBest">0</b></div>
+    <button id="fs" class="hud-btn" title="מסך מלא" aria-label="מסך מלא">⛶</button>
+    <button id="mute" title="שמע" aria-label="הפעלה או השתקת שמע">🔊</button>
+  </div>
+
+  <div id="banner">
+    <div id="bLabel">מה התרגום?</div>
+    <div><span id="bWord">…</span><button id="spk" class="hidden" title="השמעת המילה" aria-label="השמעת המילה">🔈</button></div>
+  </div>
+  <div id="fb"></div>
+  <div id="count" class="hidden"></div>
+
+  <!-- main menu -->
+  <div id="menu" class="screen">
+    <div class="card">
+      <h1>קליע למטרה</h1>
+      <h2>לימוד אנגלית</h2>
+      <p>למעלה מופיעה מילה. ירו על המטרה שעליה התרגום הנכון!</p>
+      <div class="legend">
+        <span class="ok">נכון: <bdi dir="ltr">+100</bdi></span>
+        <span class="bad">טעות: ❤️ אחד פחות (יש 5)</span>
+        <span>3 נכונות ברצף = מכפיל</span>
+        <span>בלי הגבלת זמן. בדו־קרב יש שעון</span>
+      </div>
+      <h3>המילה למעלה</h3>
+      <div class="row" id="modes">
+        <button class="opt" data-mode="en2he">באנגלית<small>המטרות בעברית</small></button>
+        <button class="opt" data-mode="he2en">בעברית<small>המטרות באנגלית</small></button>
+        <button class="opt" data-mode="mix">מעורב<small>פעם כך ופעם כך</small></button>
+      </div>
+      <h3>רשימות מילים</h3>
+      <div class="row" id="sets"></div>
+      <label class="chk"><input type="checkbox" id="auto"> להשמיע את המילה באנגלית אחרי כל תשובה</label>
+      <div class="btns">
+        <button class="go" id="startBtn">שחקו לבד</button>
+        <button class="go alt" id="duelBtn">⚔ מול חבר</button>
+      </div>
+      <button class="ghost hidden" id="installBtn">⬇ התקנה כאפליקציה</button>
+      <p class="kbd">עכבר / מגע: כוונו ולחצו לירי &nbsp;·&nbsp; מקלדת: ← → לכיוון, רווח לירי</p>
+    </div>
+  </div>
+
+  <!-- duel lobby -->
+  <div id="duel" class="screen hidden">
+    <div class="card">
+      <h1>דו־קרב מול חבר</h1>
+      <p id="dIntro">שניכם פותחים את אותו קישור של המשחק ונכנסים לאותו קוד חדר. שואלים אתכם אותן שאלות, ומי שצובר יותר נקודות – מנצח.</p>
+      <div id="dStep1">
+        <div class="btns"><label>השם שלך: <input type="text" id="dName" maxlength="12" value="שחקן" autocomplete="off"></label></div>
+        <div class="btns"><button class="go" id="dCreate">צרו חדר חדש</button></div>
+        <h3>או הצטרפו לחדר של חבר</h3>
+        <div class="btns">
+          <input type="tel" id="dCode" maxlength="4" inputmode="numeric" placeholder="קוד בן 4 ספרות" autocomplete="off">
+          <button class="go alt" id="dJoin" style="margin-top:0">הצטרפו</button>
+        </div>
+      </div>
+      <div id="dStep2" class="hidden">
+        <p>קוד החדר – שלחו אותו לחבר:</p>
+        <div class="code" id="dCodeShow">0000</div>
+        <div class="plist" id="dPlayers"></div>
+        <p id="dSettings"></p>
+        <button class="go" id="dReady">אני מוכן!</button>
+      </div>
+      <div id="dMsg"></div>
+      <button class="ghost" id="dBack">חזרה לתפריט</button>
+    </div>
+  </div>
+
+  <!-- game over -->
+  <div id="over" class="screen hidden">
+    <div class="card">
+      <h1 id="overTitle">הזמן נגמר!</h1>
+      <div class="final" id="fScore">0</div>
+      <div id="record"></div>
+      <div id="duelRes" class="hidden"></div>
+      <div class="grid3">
+        <div><small>נכונות</small><b id="fOk">0</b></div>
+        <div><small>דיוק</small><b id="fAcc">0%</b></div>
+        <div><small>רצף ארוך</small><b id="fCombo">0</b></div>
+        <div><small>שלב</small><b id="fLevel">1</b></div>
+      </div>
+      <div id="missed"></div>
+      <div class="btns">
+        <button class="go" id="againBtn">שחקו שוב</button>
+        <button class="ghost" id="menuBtn">תפריט</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  let W = 800, H = 600;          // logical size: 800x600 landscape, 480xN portrait (fills the phone screen)
+  let GX = W / 2, GY = H - 42;
+  const BARREL = 64, MAX_ANGLE = 1.36;
+  const BULLET_SPEED = 1150, COOLDOWN = 0.2, GAME_TIME = 75, MAX_TIME = 120, LIVES = 5;   // solo: no clock, you lose by running out of lives; duel: timed
+  let LANES = [195, 278, 361, 444];
+  const RAIL_OFFSET = 46, BOB = 5;
+  const FONT = 'Heebo, system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
+
+  // ---------- word lists (from the printed word lists) ----------
+  const SETS = {
+    A: { name: 'מילים קודמות', lines: [
+      'eat|לאכול','sleep|לישון','dance|לרקוד','scream|לצעוק','laugh|לצחוק','drink|לשתות','exercise|להתעמל',
+      'I|אני','you|אתה / את / אתם','he|הוא','she|היא','it|זה / זו (לא אדם)','we|אנחנו','they|הם / הן'] },
+    B: { name: 'עמוד 2', lines: [
+      'accident|תאונה','amazing|מדהים','angry|כועס','appear|להופיע','belong to|שייך ל...','champion|אלוף',
+      'change your mind|לשנות את דעתך','city|עיר','coach|מאמן / לאמן','combine|לשלב','community|קהילה',
+      'compete|להתחרות','competition|תחרות',
+      'goal|מטרה / שער','good sport|מפסיד בכבוד (ספורטיבי)','guess|לנחש','hold|להחזיק',
+      "I don't mind|לא אכפת לי / לא מפריע לי",'in fact|למעשה','in front of|מול / לפני','interested|מתעניין',
+      'join|להצטרף','mean|להתכוון','mean a lot to me|חשוב לי מאוד','no problem|אין בעיה','pick|לבחור',
+      'competitive|תחרותי','cooperation|שיתוף פעולה','crash|להתרסק','develop|לפתח','do my best|לעשות כמיטב יכולתי',
+      'embarrassed|נבוך','especially|במיוחד','even|אפילו','feel sorry for|לרחם על','feeling|הרגשה / רגש',
+      'get along|להסתדר (עם מישהו)','get angry|לכעוס','get hurt|להיפגע',
+      'promise|להבטיח','rule|כלל / חוק','set your mind to|להחליט בנחישות','share|לשתף / לחלוק','style|סגנון',
+      'success|הצלחה','take off|להמריא / להוריד (בגד)','together|ביחד','too good|טוב מדי','volunteer|להתנדב',
+      "what's worse|מה שגרוע יותר",'worth it|שווה את זה'] },
+    C: { name: 'Band II', lines: [
+      'accept|לקבל (להסכים)','after all|אחרי הכול','alive|חי','all the time|כל הזמן','beat|להביס',
+      'chance|הזדמנות / סיכוי','even if|אפילו אם','fill|למלא','fortunately|למרבה המזל','give up|לוותר','hate|לשנוא',
+      'race|מרוץ','rather than|במקום / ולא','reach|להגיע אל','realize|להבין (פתאום)','reason|סיבה','relax|להירגע',
+      'score|תוצאה / ניקוד','season|עונה','silent|שקט (בלי קול)','sound|להישמע','succeed|להצליח',
+      'improve|לשפר / להשתפר','independent|עצמאי','let|לתת / להרשות','lose|להפסיד (במשחק)','not only|לא רק',
+      'notice|לשים לב','object|חפץ','park|לחנות (רכב)','practice|לתרגל','prefer|להעדיף','proud of|גאה ב...',
+      'team|קבוצה','terrible|נורא','the rest|השאר','thought|מחשבה','towards|לעבר / כלפי','tradition|מסורת',
+      'train|להתאמן','trust|לסמוך על','whole|שלם / כל ה...','win|לנצח'] },
+    D: { name: 'Extra', lines: [
+      'angrily|בכעס','bench|ספסל','boarding school|פנימייה','breathe|לנשום','culture|תרבות',
+      'playing field|מגרש (משחקים)','hero|גיבור','in good shape|בכושר טוב','individual|פרט (אדם יחיד)',
+      'make a team|להתקבל לקבוצה','mess up|לפשל',
+      'pull yourself together|לאסוף את עצמך','set a record|לקבוע שיא','shake|לנער / לרעוד','spoil|לקלקל / לפנק',
+      'star player|שחקן כוכב','stick to|לדבוק ב... (בכללים)','take it badly|לקחת קשה',
+      "take someone's place|לתפוס את מקומו של מישהו",'tribe|שבט','wipe|לנגב'] },
+  };
+  const WORDS = [];
+  for (const id of Object.keys(SETS)) for (const ln of SETS[id].lines) { const [en, he] = ln.split('|'); WORDS.push([en, he, id]); }
+
+  const $ = id => document.getElementById(id);
+  const canvas = $('c'), ctx = canvas.getContext('2d');
+  const wrap = $('wrap');
+  let scale = 1;
+
+  let portrait = false, layoutReady = false;
+  function applyLayout() {
+    const pt = window.innerWidth / window.innerHeight < 0.92;
+    portrait = pt;
+    wrap.classList.toggle('portrait', pt);
+    const r = wrap.getBoundingClientRect();
+    const nW = pt ? 480 : 800;
+    const nH = pt ? Math.max(640, Math.min(1200, Math.round(nW * r.height / Math.max(r.width, 1)))) : 600;
+    const oldW = W, changed = nW !== W || nH !== H;
+    W = nW; H = nH; GX = W / 2; GY = H - 42;
+    const y0 = pt ? 210 : 190, last = H - (pt ? 156 : 150);
+    const n = Math.max(4, Math.min(10, Math.round((last - y0) / 66) + 1));
+    LANES = Array.from({ length: n }, (_, i) => Math.round(y0 + (last - y0) * i / (n - 1)));
+    if (changed && layoutReady) {
+      const sx = W / oldW;
+      targets = targets.filter(t => t.lane < LANES.length);
+      for (const t of targets) { t.x *= sx; t.baseY = LANES[t.lane]; t.y = t.baseY; }
+      bullets = []; particles = []; floaters = [];
+    }
+  }
+  function resize() {
+    applyLayout();
+    const r = wrap.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(r.width * dpr);
+    canvas.height = Math.round(r.height * dpr);
+    scale = canvas.width / W;
+  }
+  window.addEventListener('resize', () => { const w0 = W, h0 = H; resize(); if (layoutReady && (w0 !== W || h0 !== H) && state !== 'play') reset(); });
+  resize();
+
+  // ---------- settings / storage ----------
+  let mode = 'en2he', selSets = ['A', 'B', 'C', 'D'], autoSpeak = false, best = 0;
+  try {
+    const m = localStorage.getItem('kaliya-eng-mode'); if (['en2he', 'he2en', 'mix'].includes(m)) mode = m;
+    const s = JSON.parse(localStorage.getItem('kaliya-eng-sets') || 'null');
+    if (Array.isArray(s) && s.length && s.every(x => SETS[x])) selSets = s;
+    autoSpeak = localStorage.getItem('kaliya-eng-auto') === '1';
+  } catch (e) {}
+  const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const bestKey = () => 'kaliya-eng2-best-' + gMode + '-' + gSets.slice().sort().join('');
+  function loadBest() {
+    best = 0;
+    try { best = +localStorage.getItem(bestKey()) || 0; } catch (e) {}
+    $('vBest').textContent = best;
+  }
+
+  // game-run settings (differ from saved settings in a duel)
+  let gMode = mode, gSets = selSets.slice();
+
+  // ---------- audio / speech ----------
+  let actx = null, muted = false, ttsNs = null;
+  function ensureAudio() {
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch (e) { actx = null; }
+  }
+  function tone(freq, dur, type, vol, slideTo, delay) {
+    if (!actx || muted) return;
+    try {
+      const t0 = actx.currentTime + (delay || 0);
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(freq, t0);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+      g.gain.setValueAtTime(vol || 0.15, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(actx.destination);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    } catch (e) {}
+  }
+  function noise(dur, vol) {
+    if (!actx || muted) return;
+    try {
+      const n = Math.floor(actx.sampleRate * dur);
+      const buf = actx.createBuffer(1, n, actx.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+      const s = actx.createBufferSource(), g = actx.createGain();
+      s.buffer = buf; g.gain.value = vol || 0.2;
+      s.connect(g); g.connect(actx.destination); s.start();
+    } catch (e) {}
+  }
+  const sfx = {
+    shoot() { noise(0.12, 0.18); tone(180, 0.14, 'square', 0.08, 60); },
+    good(n) { tone(560 + Math.min(n, 8) * 40, 0.12, 'triangle', 0.2); tone(840 + Math.min(n, 8) * 50, 0.2, 'triangle', 0.2, null, 0.09); },
+    bad()   { tone(220, 0.25, 'sawtooth', 0.12, 110); },
+    end()   { [520, 420, 320, 220].forEach((f, i) => tone(f, 0.25, 'triangle', 0.2, null, i * 0.16)); },
+    up()    { [660, 880, 1100].forEach((f, i) => tone(f, 0.14, 'sine', 0.18, null, i * 0.08)); },
+    beep()  { tone(700, 0.15, 'sine', 0.2); },
+    go()    { tone(1000, 0.35, 'sine', 0.22); },
+  };
+  function speak(text) {
+    if (muted) return;
+    try {
+      if (ttsNs) { ttsNs.speak(text, { language: 'en', rate: 0.9 }).catch(() => {}); return; }
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'en-US'; u.rate = 0.85;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  // fullscreen (app-like)
+  (function () {
+    const b = $('fs');
+    if (!document.fullscreenEnabled && !document.webkitFullscreenEnabled) { b.classList.add('hidden'); return; }
+    b.addEventListener('click', () => {
+      try {
+        const el = document.documentElement;
+        if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        else { const r = (el.requestFullscreen || el.webkitRequestFullscreen).call(el); if (r && r.catch) r.catch(() => b.classList.add('hidden')); }
+      } catch (e) { b.classList.add('hidden'); }
+      b.blur();
+    });
+  })();
+  $('mute').addEventListener('click', e => {
+    muted = !muted; e.currentTarget.textContent = muted ? '🔇' : '🔊'; e.currentTarget.blur();
+    if (muted) { try { ttsNs && ttsNs.stop(); window.speechSynthesis.cancel(); } catch (err) {} }
+  });
+
+  // ---------- game state ----------
+  let state = 'menu';   // menu | lobby | play | over
+  let lives = LIVES, score, time, combo, bestCombo, correctN, wrongN, level;
+  let bullets, targets, particles, floaters, queue, mistakes, q;
+  let aim = 0, recoil = 0, cooldown = 0, spawnTimer = 0, shake = 0, clock = 0, expTimer = 0, swapLock = 0;
+  let pointer = null;
+  let duel = false, qrng = Math.random;
+  const keys = {};
+
+  function mulberry32(a) {
+    return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  }
+  const shuffle = (a, rnd) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pool = () => WORDS.filter(w => gSets.includes(w[2]));
+  const mult = () => Math.min(1 + Math.floor(Math.max(combo - 1, 0) / 3), 5);
+
+  function updateHud() {
+    $('vScore').textContent = score;
+    if (duel) $('vTime').textContent = Math.max(0, Math.ceil(time));
+    else $('vTime').textContent = '❤️'.repeat(Math.max(0, lives)) + '🖤'.repeat(Math.max(0, LIVES - lives));
+    $('sTimeLbl').textContent = duel ? 'זמן' : 'חיים';
+    $('vCombo').textContent = '×' + (combo > 0 ? mult() : 1);
+    $('vLevel').textContent = level;
+    $('vBest').textContent = Math.max(best, score);
+    $('sTime').classList.toggle('low', duel ? time <= 10 : lives <= 1);
+    me.score = score; me.correct = correctN; me.wrong = wrongN;
+  }
+
+  // ---------- questions ----------
+  // A continuous stream of words flows across the screen. A word on a target never changes:
+  // targets enter on one side, cross the screen, leave on the other, and the one you hit disappears.
+  let recentQ = [], nextQ = null;
+  function nextPair() {
+    if (!queue.length) {
+      queue = shuffle(pool(), duel ? qrng : Math.random);
+      const tail = new Set(recentQ);   // don't repeat a word that was just asked (same order on both duel screens)
+      queue = queue.filter(p => !tail.has(p)).concat(queue.filter(p => tail.has(p)));
+    }
+    const p = queue.shift();
+    recentQ.push(p); if (recentQ.length > 8) recentQ.shift();
+    return p;
+  }
+  let mixStart = 0, qCount = 0;
+  function makeQ() {
+    const pair = nextPair();
+    let dir = gMode;
+    if (gMode === 'mix') dir = ((mixStart + Math.floor(qCount / 5)) % 2) ? 'he2en' : 'en2he';   // switches every 5 questions
+    qCount++;
+    const e2h = dir === 'en2he';
+    return { pair, dir, missed: false,
+      prompt: e2h ? pair[0] : pair[1], promptLang: e2h ? 'en' : 'he',
+      answer: e2h ? pair[1] : pair[0], answerLang: e2h ? 'he' : 'en' };
+  }
+
+  function showBanner() {
+    const en = q.promptLang === 'en';
+    $('bLabel').textContent = en ? 'מה התרגום לעברית?' : 'מה התרגום לאנגלית?';
+    const w = $('bWord');
+    w.textContent = q.prompt;
+    w.dir = en ? 'ltr' : 'rtl';
+    w.classList.toggle('long', q.prompt.length > 15);
+    $('spk').classList.toggle('hidden', !(en && (ttsNs || 'speechSynthesis' in window)));
+    const b = $('banner');
+    b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+  }
+
+  // ---------- label layout (fit the word, wrap to two lines, widen if needed) ----------
+  function layout(t) {
+    const text = t.word, b = t.b;
+    ctx.direction = t.lang === 'he' ? 'rtl' : 'ltr';
+    const innerH = 2 * (b - 5) - 2;
+    const words = text.split(' ');
+    let split = null;
+    if (words.length > 1) {
+      ctx.font = `800 16px ${FONT}`;
+      let bestMax = Infinity;
+      for (let i = 1; i < words.length; i++) {
+        const l1 = words.slice(0, i).join(' '), l2 = words.slice(i).join(' ');
+        const m = Math.max(ctx.measureText(l1).width, ctx.measureText(l2).width);
+        if (m < bestMax) { bestMax = m; split = [l1, l2]; }
+      }
+    }
+    let a = t.a0;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const availW = 2 * (a - b * 0.55) - 8;
+      for (let s = 24; s >= 14; s--) {
+        ctx.font = `800 ${s}px ${FONT}`;
+        if (ctx.measureText(text).width <= availW) { t.lines = [text]; t.fs = s; t.a = a; return; }
+      }
+      if (split) {
+        for (let s = 19; s >= 12; s--) {
+          if (s * 1.12 * 2 > innerH) continue;
+          ctx.font = `800 ${s}px ${FONT}`;
+          if (Math.max(ctx.measureText(split[0]).width, ctx.measureText(split[1]).width) <= availW) {
+            t.lines = split; t.fs = s; t.a = a; return;
+          }
+        }
+      }
+      a *= 1.14;
+    }
+    t.lines = split || [text]; t.fs = split ? 12 : 11; t.a = a;
+  }
+
+  function setLabel(t, pair, lang) {
+    t.pair = pair; t.lang = lang;
+    t.word = lang === 'he' ? pair[1] : pair[0];
+    layout(t);
+  }
+
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (targets) targets.forEach(t => t.word && layout(t)); });
+
+  // ---------- line of sight: the correct target must always be shootable ----------
+  function inPill(t, px, py) {
+    const dx = px - t.x, dy = py - t.y, core = t.a - t.b;
+    const k = Math.max(-core, Math.min(core, dx));
+    return Math.hypot(dx - k, dy) <= t.b;
+  }
+  // share of the target's width that a bullet can reach without another target in front
+  function exposure(t, act) {
+    let lo = Infinity, hi = -Infinity;
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+      const ang = Math.atan2(t.x + sx * t.a - GX, GY - (t.y + sy * t.b));
+      lo = Math.min(lo, ang); hi = Math.max(hi, ang);
+    }
+    lo = Math.max(lo, -MAX_ANGLE); hi = Math.min(hi, MAX_ANGLE);
+    if (hi <= lo) return 0;
+    const N = 28;
+    let base = 0, ok = 0;
+    const occ = new Map();
+    for (let i = 0; i < N; i++) {
+      const th = lo + (hi - lo) * (i + 0.5) / N, dx = Math.sin(th), dy = -Math.cos(th);
+      const ox = GX + dx * BARREL, oy = GY + dy * BARREL;
+      let first = null, touches = false;
+      for (let s = 0; s < 1000; s += 5) {
+        const px = ox + dx * s, py = oy + dy * s;
+        if (py < -30 || px < -30 || px > W + 30) break;
+        if (inPill(t, px, py)) touches = true;
+        for (const o of act) if (inPill(o, px, py)) { first = o; break; }
+        if (first) break;
+      }
+      if (first === t) { base++; ok++; }
+      else if (touches) base++;
+      else if (first) {   // someone else was hit first: would t be on the same ray further on?
+        for (let s = 0; s < 1000; s += 5) {
+          const px = ox + dx * s, py = oy + dy * s;
+          if (py < -30 || px < -30 || px > W + 30) break;
+          if (inPill(t, px, py)) { base++; occ.set(first, (occ.get(first) || 0) + 1); break; }
+        }
+      }
+    }
+    let top = null, tc = 0;
+    for (const [o, c] of occ) if (c > tc) { tc = c; top = o; }
+    exposure.lastOcc = top;
+    return base ? ok / base : 0;
+  }
+  const activeTargets = () => targets.filter(live);
+
+  const live = t => !t.hit && !t.retire;
+  const qTarget = () => q ? targets.find(t => live(t) && t.pair === q.pair) || null : null;
+  function advanceQuestion() {
+    const prev = q;
+    q = nextQ || makeQ(); nextQ = makeQ(); showBanner();
+    // mixed mode: when the answer language flips, the old words fade out so every word on screen is in the answer language
+    if (prev && prev.answerLang !== q.answerLang) for (const t of targets) if (!t.hit) { t.retire = true; t.fadeOut = 0; }
+  }
+
+  // ---------- targets ----------
+  // Each lane is a conveyor belt: every target in a lane moves at the lane's speed, so words never overtake each other.
+  let laneRand = [];
+  const laneDir = i => (i % 2 === 0 ? 1 : -1);
+  function laneSpeed(i) {
+    if (laneRand[i] === undefined) laneRand[i] = 0.85 + Math.random() * 0.4;
+    return Math.min((185 + level * 24) * laneRand[i], 520) * Math.max(0.7, W / 800);
+  }
+  function refreshSpeeds() { for (const t of targets) t.vx = laneDir(t.lane) * laneSpeed(t.lane); }
+
+  function spawnTarget() {
+    const act = targets.filter(live);
+    const shown = new Set(act.map(t => t.pair));
+    const lang = q.answerLang;   // every word on screen is in the answer language
+    let pair;
+    if (!shown.has(q.pair)) pair = q.pair;
+    else if (nextQ.answerLang === q.answerLang && !shown.has(nextQ.pair)) pair = nextQ.pair;
+    else {
+      let cand = pool().filter(p => !shown.has(p) && p !== q.pair && p !== nextQ.pair);
+      if (!cand.length) cand = pool().filter(p => p !== q.pair);
+      pair = cand[Math.floor(Math.random() * cand.length)];
+    }
+    const a0 = Math.max(54, 72 - level * 1.5), b = Math.max(22, a0 * 0.4);
+    const t = { x: 0, y: 0, baseY: 0, ph: Math.random() * 6.28, lane: 0, a0, a: a0, b,
+      vx: 0, hit: false, hitT: 0, spin: 0, result: '', flash: 0, lines: [''], fs: 20 };
+    setLabel(t, pair, lang);
+    const gap = Math.max(90, 150 - level * 5);
+    for (const i of shuffle(LANES.map((_, k) => k), Math.random)) {
+      const dir = laneDir(i), x0 = dir > 0 ? -t.a - 5 : W + t.a + 5;
+      let ok = true;
+      for (const o of targets) {
+        if (o.lane !== i || o.hit || o.retire) continue;
+        const d = dir > 0 ? (o.x - o.a) - (x0 + t.a) : (x0 - t.a) - (o.x + o.a);
+        if (d < gap) { ok = false; break; }
+      }
+      if (!ok) continue;
+      t.lane = i; t.baseY = t.y = LANES[i]; t.x = x0; t.vx = dir * laneSpeed(i);
+      targets.push(t);
+      return true;
+    }
+    return false;
+  }
+
+  function cleanTargets() {
+    targets = targets.filter(t => t.hit ? t.hitT < 0.55 : t.retire ? t.fadeOut < 1 :
+      !((t.vx > 0 && t.x > W + t.a + 12) || (t.vx < 0 && t.x < -t.a - 12)));
+  }
+  function streamSpawn(dt) {
+    spawnTimer -= dt;
+    const qMissing = !targets.some(t => live(t) && t.pair === q.pair);
+    const cap = (portrait ? 6 : 8) + Math.min(2, Math.floor(level / 4));   // how many words are on screen at once
+    const full = targets.filter(live).length >= cap;
+    if (qMissing || (spawnTimer <= 0 && !full)) spawnTimer = spawnTarget() ? 0.2 : 0.1;
+  }
+
+  function reset(seed) {
+    score = 0; lives = LIVES; time = GAME_TIME; combo = 0; bestCombo = 0; correctN = 0; wrongN = 0; level = 1;
+    bullets = []; targets = []; particles = []; floaters = []; queue = []; mistakes = []; q = null; nextQ = null; recentQ = []; laneRand = [];
+    aim = 0; recoil = 0; cooldown = 0; spawnTimer = 0; shake = 0; expTimer = 0; swapLock = 0;
+    qrng = seed != null ? mulberry32(seed) : Math.random;
+    mixStart = (duel ? qrng() : Math.random()) < 0.5 ? 0 : 1; qCount = 0;
+    advanceQuestion();
+    for (let i = 0; i < 130; i++) { moveTargets(0.05); cleanTargets(); streamSpawn(0.05); }   // pre-roll so the screen starts full
+    $('fb').classList.remove('show');
+    updateHud();
+  }
+
+  // ---------- firing ----------
+  function muzzle() {
+    const l = BARREL - recoil;
+    return { x: GX + Math.sin(aim) * l, y: GY - Math.cos(aim) * l };
+  }
+  function fire() {
+    if (state !== 'play' || cooldown > 0) return;
+    const m = muzzle();
+    bullets.push({ x: m.x, y: m.y, px: m.x, py: m.y, vx: Math.sin(aim) * BULLET_SPEED, vy: -Math.cos(aim) * BULLET_SPEED });
+    cooldown = COOLDOWN; recoil = 14;
+    for (let i = 0; i < 6; i++) {
+      const a = aim + (Math.random() - 0.5) * 0.9, s = 80 + Math.random() * 200;
+      particles.push({ x: m.x, y: m.y, vx: Math.sin(a) * s, vy: -Math.cos(a) * s, life: 0.25, max: 0.25, c: '#ffd36b', s: 2.5 });
+    }
+    sfx.shoot();
+  }
+
+  function bulletReaches(b, t) {
+    const sp = Math.hypot(b.vx, b.vy), dx = b.vx / sp, dy = b.vy / sp;
+    for (let s = 0; s < 1100; s += 6) {
+      const px = b.x + dx * s, py = b.y + dy * s;
+      if (py < -30 || px < -30 || px > W + 30) return false;
+      const lead = s / sp;   // the target keeps moving while the bullet flies
+      if (inPill({ x: t.x + t.vx * lead, y: t.y, a: t.a, b: t.b }, px, py)) return true;
+    }
+    return false;
+  }
+
+  function hitTest(t, x1, y1, x2, y2) {
+    const dx = x2 - x1, dy = y2 - y1;
+    const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 5));
+    for (let i = 0; i <= n; i++) if (inPill(t, x1 + dx * i / n, y1 + dy * i / n)) return true;
+    return false;
+  }
+
+  function burst(x, y, colors, n, power) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, s = (0.3 + Math.random()) * power;
+      particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 40, life: 0.6 + Math.random() * 0.4,
+        max: 1, c: colors[i % colors.length], s: 2 + Math.random() * 3 });
+    }
+  }
+  function floater(x, y, text, color, size) {
+    floaters.push({ x, y, text, color, size: size || 24, life: 1, max: 1 });
+  }
+
+  let fbTimer = 0;
+  function feedback(ok, pair) {
+    const el = $('fb');
+    el.className = (ok ? 'ok' : 'bad') + ' show';
+    el.innerHTML = '';
+    el.append(ok ? '✓ ' : '✗ ');
+    const en = document.createElement('span'); en.dir = 'ltr'; en.textContent = pair[0];
+    const he = document.createElement('span'); he.textContent = pair[1];
+    el.append(en, ' = ', he);
+    clearTimeout(fbTimer);
+    fbTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+
+  function onHit(t) {
+    t.hit = true; t.hitT = 0;
+    const cur = q;
+    if (cur && t.pair === cur.pair) {
+      t.result = 'ok';
+      combo++; bestCombo = Math.max(bestCombo, combo); correctN++;
+      const pts = 100 * mult();
+      score += pts;
+      if (duel) time = Math.min(time + 2, MAX_TIME);
+      burst(t.x, t.y, ['#46e08a', '#ffffff', '#b9ffd8'], 26, 260);
+      floater(t.x, t.y - t.b - 8, '+' + pts, '#7dffb2', 28);
+      if (duel) floater(t.x, t.y + t.b + 18, '+2 שניות', '#9be7ff', 15);
+      sfx.good(combo);
+      feedback(true, cur.pair);
+      if (autoSpeak) speak(cur.pair[0]);
+      if (cur.missed && !duel) queue.splice(Math.min(6, queue.length), 0, cur.pair);   // practise it again later
+      const nl = 1 + Math.floor(correctN / 5);
+      if (nl > level) { level = nl; refreshSpeeds(); floater(W / 2, 175, 'שלב ' + level, '#8fd0ff', 30); sfx.up(); }
+      advanceQuestion();
+    } else {
+      // wrong target: it pops, the question stays, and the right target flashes
+      t.result = 'bad';
+      wrongN++; combo = 0;
+      if (duel) time = Math.max(0, time - 3); else lives--;
+      burst(t.x, t.y, ['#ff5a5a', '#ffffff', '#ffb0b0'], 20, 220);
+      floater(t.x, t.y - t.b - 8, 'טעות', '#ff8a8a', 26);
+      floater(t.x, t.y + t.b + 18, duel ? '−3 שניות' : '−❤️', '#ffb0b0', 15);
+      shake = 6;
+      sfx.bad();
+      if (cur) {
+        feedback(false, cur.pair);
+        if (autoSpeak) speak(cur.pair[0]);
+        cur.missed = true;
+        const qt = qTarget(); if (qt) qt.flash = 1.2;
+        if (!mistakes.includes(cur.pair)) mistakes.push(cur.pair);
+      }
+    }
+    updateHud();
+    if (!duel && lives <= 0) endGame();
+  }
+
+  // ---------- update ----------
+  function clampAim(a) { return Math.max(-MAX_ANGLE, Math.min(MAX_ANGLE, a)); }
+
+  function moveTargets(dt) {
+    clock += dt;
+    for (const t of targets) {
+      t.x += t.vx * dt;
+      t.y = t.baseY + Math.sin(clock * 1.7 + t.ph) * BOB;
+      t.flash = Math.max(0, t.flash - dt);
+      if (t.retire) t.fadeOut = (t.fadeOut || 0) + dt / 0.35;
+    }
+  }
+
+  function update(dt) {
+    cooldown = Math.max(0, cooldown - dt);
+    recoil = Math.max(0, recoil - dt * 70);
+    shake = Math.max(0, shake - dt * 30);
+
+    const turn = (keys.ArrowRight || keys.d || keys.D ? 1 : 0) - (keys.ArrowLeft || keys.a || keys.A ? 1 : 0);
+    if (turn) { aim = clampAim(aim + turn * 1.9 * dt); pointer = null; }
+    if (keys[' ']) fire();
+
+    if (duel) {
+      time -= dt;
+      if (time <= 0) { time = 0; updateHud(); return endGame(); }
+      $('vTime').textContent = Math.ceil(time);
+      $('sTime').classList.toggle('low', time <= 10);
+    }
+
+    moveTargets(dt);
+
+    for (const b of bullets) {
+      b.px = b.x; b.py = b.y;
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      let hit = false;
+      // check targets nearest-first along the bullet path so the first one in the way is hit
+      const cands = targets.filter(t => live(t) && hitTest(t, b.px, b.py, b.x, b.y))
+        .sort((p, r) => Math.hypot(p.x - b.px, p.y - b.py) - Math.hypot(r.x - b.px, r.y - b.py));
+      if (cands.length) {
+        // shots fly through words that stand in front of the right one: they only count if the shot misses the right word
+        const qt = qTarget();
+        let pick = null;
+        if (qt && cands.includes(qt)) pick = qt;
+        else if (!(qt && bulletReaches(b, qt))) pick = cands[0];
+        if (pick) { onHit(pick); hit = true; }
+      }
+      if (hit) b.dead = true;
+      else if (b.y < -30 || b.x < -30 || b.x > W + 30) b.dead = true;
+    }
+    bullets = bullets.filter(b => !b.dead);
+
+    for (const t of targets) if (t.hit) { t.hitT += dt; t.spin += dt * (t.vx > 0 ? 6 : -6); }
+    cleanTargets();
+    streamSpawn(dt);
+
+    for (const p of particles) {
+      p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt; p.vx *= 0.985;
+    }
+    particles = particles.filter(p => p.life > 0);
+    for (const f of floaters) { f.life -= dt; f.y -= 34 * dt; }
+    floaters = floaters.filter(f => f.life > 0);
+
+    if (duel) duelTick(dt);
+  }
+
+  // ---------- render ----------
+  function pillPath(a, b) {
+    const c = a - b;
+    ctx.beginPath();
+    ctx.moveTo(-c, -b); ctx.lineTo(c, -b);
+    ctx.arc(c, 0, b, -Math.PI / 2, Math.PI / 2);
+    ctx.lineTo(-c, b);
+    ctx.arc(-c, 0, b, Math.PI / 2, Math.PI * 1.5);
+    ctx.closePath();
+  }
+
+  function drawTarget(t) {
+    ctx.save();
+    ctx.translate(t.x, t.y);
+    if (t.retire) ctx.globalAlpha = Math.max(0, 1 - (t.fadeOut || 0));
+    if (t.hit) {
+      const k = t.hitT / 0.55;
+      ctx.translate(0, k * k * 240);
+      ctx.rotate(t.spin * 0.5);
+      ctx.globalAlpha = 1 - k;
+    } else {
+      ctx.strokeStyle = 'rgba(180,200,255,.5)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, -t.b); ctx.lineTo(0, RAIL_OFFSET * -1 - (t.y - t.baseY) + 0); ctx.stroke();
+    }
+    const rim = t.result === 'ok' ? '#46e08a' : t.result === 'bad' ? '#ff5a5a' : (t.lang === 'en' ? '#3d8bff' : '#ff9a3d');
+    ctx.shadowColor = t.flash > 0 ? '#ffffff' : rim;
+    ctx.shadowBlur = t.flash > 0 ? 30 : 12;
+    pillPath(t.a, t.b); ctx.fillStyle = rim; ctx.fill();
+    ctx.shadowBlur = 0;
+    pillPath(t.a - 5, t.b - 5); ctx.fillStyle = t.flash > 0 ? '#fffbe0' : '#f6f8ff'; ctx.fill();
+
+    ctx.direction = t.lang === 'he' ? 'rtl' : 'ltr';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `800 ${t.fs}px ${FONT}`;
+    ctx.fillStyle = '#10183a';
+    const lh = t.fs * 1.12, y0 = -(t.lines.length - 1) * lh / 2 + 1;
+    t.lines.forEach((ln, i) => ctx.fillText(ln, 0, y0 + i * lh));
+    ctx.restore();
+  }
+
+  function drawGun() {
+    ctx.save();
+    ctx.translate(GX, GY);
+    ctx.rotate(aim);
+    const len = BARREL - recoil;
+    const g = ctx.createLinearGradient(-11, 0, 11, 0);
+    g.addColorStop(0, '#4b5a8f'); g.addColorStop(0.5, '#a9b8ee'); g.addColorStop(1, '#3a4778');
+    ctx.fillStyle = g;
+    ctx.fillRect(-10, -len, 20, len);
+    ctx.fillStyle = '#d7e0ff'; ctx.fillRect(-12, -len - 6, 24, 9);
+    ctx.fillStyle = '#1b2447'; ctx.fillRect(-5, -len - 6, 10, 3);
+    ctx.restore();
+    ctx.fillStyle = '#26316a';
+    ctx.beginPath(); ctx.arc(GX, GY, 36, Math.PI, 0); ctx.lineTo(GX + 62, GY + 42); ctx.lineTo(GX - 62, GY + 42); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(160,185,255,.5)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#4da3ff'; ctx.beginPath(); ctx.arc(GX, GY, 10, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function render() {
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#0a1230'); bg.addColorStop(0.7, '#1a2a5c'); bg.addColorStop(1, '#101a42');
+    ctx.fillStyle = bg; ctx.fillRect(-20, -20, W + 40, H + 40);
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(150,180,255,.16)';
+    for (const y of LANES) { ctx.beginPath(); ctx.moveTo(0, y - RAIL_OFFSET); ctx.lineTo(W, y - RAIL_OFFSET); ctx.stroke(); }
+    const fl = ctx.createLinearGradient(0, H - 70, 0, H);
+    fl.addColorStop(0, '#1a2457'); fl.addColorStop(1, '#0b1130');
+    ctx.fillStyle = fl; ctx.fillRect(-20, H - 70, W + 40, 90);
+    ctx.fillStyle = 'rgba(160,185,255,.35)'; ctx.fillRect(-20, H - 70, W + 40, 2);
+
+    if (state === 'play') {
+      const m = muzzle();
+      ctx.save();
+      ctx.setLineDash([6, 10]); ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(m.x, m.y);
+      ctx.lineTo(m.x + Math.sin(aim) * 1100, m.y - Math.cos(aim) * 1100); ctx.stroke();
+      ctx.restore();
+    }
+
+    const qt = state === 'play' ? qTarget() : null;   // the right word is drawn on top, so nothing hides it
+    for (const t of targets) if (t !== qt) drawTarget(t);
+    if (qt) drawTarget(qt);
+
+    for (const b of bullets) {
+      ctx.strokeStyle = 'rgba(255,220,120,.6)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(b.x - b.vx * 0.03, b.y - b.vy * 0.03); ctx.lineTo(b.x, b.y); ctx.stroke();
+      ctx.fillStyle = '#fff6c9'; ctx.shadowColor = '#ffcf3f'; ctx.shadowBlur = 10;
+      ctx.beginPath(); ctx.arc(b.x, b.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+    }
+
+    drawGun();
+
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, p.life / p.max * 1.5));
+      ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const f of floaters) {
+      ctx.direction = /^[+−\d]/.test(f.text) ? 'ltr' : 'rtl';
+      ctx.globalAlpha = Math.max(0, Math.min(1, f.life / f.max * 1.6));
+      ctx.font = `900 ${f.size}px ${FONT}`;
+      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(5,8,20,.8)'; ctx.strokeText(f.text, f.x, f.y);
+      ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.globalAlpha = 1;
+
+    if (state === 'play' && pointer) {
+      ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(pointer.x, pointer.y, 11, 0, Math.PI * 2);
+      ctx.moveTo(pointer.x - 18, pointer.y); ctx.lineTo(pointer.x - 6, pointer.y);
+      ctx.moveTo(pointer.x + 6, pointer.y); ctx.lineTo(pointer.x + 18, pointer.y);
+      ctx.moveTo(pointer.x, pointer.y - 18); ctx.lineTo(pointer.x, pointer.y - 6);
+      ctx.moveTo(pointer.x, pointer.y + 6); ctx.lineTo(pointer.x, pointer.y + 18);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // ---------- loop ----------
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (state === 'play') update(dt); else idleUpdate(dt);
+    render();
+    requestAnimationFrame(frame);
+  }
+  function idleUpdate(dt) {
+    moveTargets(dt);
+    for (const t of targets) if (t.hit) t.hitT += dt;
+    cleanTargets();
+    streamSpawn(dt);
+    for (const p of particles) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt; }
+    particles = particles.filter(p => p.life > 0);
+    floaters = floaters.filter(f => (f.life -= dt) > 0);
+    aim = Math.sin(performance.now() / 1400) * 0.5;
+    if (duel && state === 'over') duelTick(dt);
+  }
+
+  // =====================================================================
+  //  Duel (two players on two devices, same shared page, via `room`)
+  // =====================================================================
+  // Both players get the same questions in the same order (seeded). Everyone plays on their
+  // own screen, and only scores are exchanged, so lag can't affect the shooting.
+  let rt = null;
+  const me = { k: 'kaliya', uid: Math.random().toString(36).slice(2, 10), name: 'שחקן', code: '', host: false,
+    seed: 0, sets: [], mode: 'en2he', phase: 'idle', ready: false, score: 0, correct: 0, wrong: 0, hb: 0 };
+  let opp = null, oppChangedAt = 0, oppSig = '', duelOn = false, counting = false, pubTimer = 0;
+
+  function pub() {
+    if (!rt) return;
+    me.hb++;
+    try { rt.presence(Object.assign({}, me, { left: Math.ceil(time || 0) })); } catch (e) {}
+  }
+
+  function normPeers(arg) {
+    let list = [];
+    if (arg instanceof Map) list = Array.from(arg.values());
+    else if (Array.isArray(arg)) list = arg;
+    else if (arg && typeof arg === 'object') list = Object.values(arg);
+    const out = [];
+    for (const p of list) {
+      const s = p && (p.state || p.presence || p.data || p);
+      if (s && s.k === 'kaliya' && s.uid && s.uid !== me.uid) out.push(s);
+    }
+    return out.sort((a, b) => (a.uid < b.uid ? -1 : 1));
+  }
+
+  function onPeers(arg) {
+    const list = normPeers(arg);
+    const found = me.code ? list.find(s => s.code === me.code) || null : null;
+    if (found) {
+      const sig = [found.hb, found.phase, found.score, found.ready].join('|');
+      if (!opp || opp.uid !== found.uid || sig !== oppSig) { oppSig = sig; oppChangedAt = performance.now(); }
+    }
+    opp = found;
+    if (!duelOn) return;
+    renderLobby(); tryStart(); renderOppHud(); renderDuelResult();
+  }
+
+  // install as a desktop app (only offered inside Claude's desktop app environment)
+  async function initInstall() {
+    try {
+      if (!window.claude || !window.claude.use) return;
+      const d = await window.claude.use('desktop');
+      if (!d || d.fs || !d.install) return;
+      const st = await d.install.state();
+      const btn = $('installBtn');
+      if (st === 'available') { btn.textContent = '⬇ התקנה כאפליקציה'; btn.classList.remove('hidden'); btn.onclick = () => { try { d.install.request(); } catch (e) {} }; }
+      else if (st === 'installed' && d.install.open) { btn.textContent = 'פתיחה באפליקציה'; btn.classList.remove('hidden'); btn.onclick = () => { try { d.install.open(); } catch (e) {} }; }
+    } catch (e) {}
+  }
+
+  async function initRoom() {
+    try {
+      if (!window.claude || !window.claude.use) return;
+      const [r, t] = await Promise.all([window.claude.use('room').catch(() => null), window.claude.use('tts').catch(() => null)]);
+      if (t) { ttsNs = t; }
+      if (r) { rt = r; rt.onPeers(onPeers); }
+    } catch (e) {}
+  }
+
+  const cmp = (a, b) => (a.seed - b.seed) || (a.uid < b.uid ? -1 : 1);
+  function deal() {   // settings and seed come from the room's creator (same result on both sides)
+    const auth = (me.host && !opp.host) ? me : (opp.host && !me.host) ? opp : (cmp(me, opp) <= 0 ? me : opp);
+    return { seed: auth.seed, mode: auth.mode, sets: auth.sets };
+  }
+
+  const dMsg = t => { $('dMsg').textContent = t || ''; };
+  const cleanName = s => String(s || '').replace(/[<>]/g, '').trim().slice(0, 12) || 'שחקן';
+  const modeText = m => m === 'en2he' ? 'מילה באנגלית' : m === 'he2en' ? 'מילה בעברית' : 'מעורב';
+
+  function openDuel() {
+    ensureAudio();
+    state = 'lobby'; duelOn = true; counting = false;
+    $('menu').classList.add('hidden'); $('over').classList.add('hidden'); $('duel').classList.remove('hidden');
+    $('dStep1').classList.toggle('hidden', !!me.code);
+    $('dStep2').classList.toggle('hidden', !me.code);
+    dMsg(rt ? '' : 'החיבור למשחק מקוון עדיין לא מוכן. אם זה נמשך – פתחו את המשחק דרך הקישור המשותף והמתינו רגע.');
+    renderLobby();
+  }
+
+  function enterRoom(code, host) {
+    if (!rt) { dMsg('אין חיבור למשחק מקוון כרגע. נסו שוב בעוד רגע.'); return; }
+    me.name = cleanName($('dName').value);
+    me.code = code; me.host = host; me.ready = false; me.phase = 'lobby';
+    me.mode = mode; me.sets = selSets.slice(); me.seed = Math.floor(Math.random() * 2e9);
+    $('dStep1').classList.add('hidden'); $('dStep2').classList.remove('hidden');
+    dMsg('');
+    pub(); renderLobby();
+  }
+
+  function leaveRoom() {
+    me.code = ''; me.host = false; me.ready = false; me.phase = 'idle';
+    pub(); opp = null; duelOn = false; counting = false;
+    $('count').classList.add('hidden');
+  }
+
+  function renderLobby() {
+    if (!duelOn || !me.code) return;
+    $('dCodeShow').textContent = me.code;
+    const box = $('dPlayers'); box.innerHTML = '';
+    const row = (name, ok, text) => {
+      const d = document.createElement('div');
+      const n = document.createElement('b'); n.textContent = name;
+      const s = document.createElement('span'); s.className = 'st' + (ok ? ' ok' : ''); s.textContent = text;
+      d.append(n, s); box.append(d);
+    };
+    row(me.name + ' (אתה)', me.ready, me.ready ? 'מוכן ✓' : 'לא לחצת מוכן');
+    if (opp) row(cleanName(opp.name), opp.ready && opp.phase === 'lobby', opp.ready && opp.phase === 'lobby' ? 'מוכן ✓' : 'מתכונן…');
+    else row('חבר', false, 'ממתינים שיתחבר…');
+    const auth = opp && !me.host && opp.host ? opp : me;
+    $('dSettings').textContent = 'המילה למעלה: ' + modeText(auth.mode) + ' · רשימות: ' +
+      (auth.sets || []).map(id => SETS[id] ? SETS[id].name : '').filter(Boolean).join(', ') +
+      (me.host ? '' : ' (נקבע על ידי יוצר החדר)');
+    $('dReady').disabled = me.ready || counting;
+    $('dReady').textContent = me.ready ? 'ממתינים לחבר…' : 'אני מוכן!';
+  }
+
+  function tryStart() {
+    if (!duelOn || state !== 'lobby' || counting || !me.ready || !opp || !opp.ready || opp.phase !== 'lobby') return;
+    counting = true; renderLobby();
+    const d = deal();
+    let n = 3;
+    const cEl = $('count');
+    const step = () => {
+      if (!duelOn || !opp) { counting = false; cEl.classList.add('hidden'); dMsg('החבר התנתק. ממתינים שיחזור…'); renderLobby(); return; }
+      if (n === 0) { cEl.classList.add('hidden'); counting = false; sfx.go(); startGame(d); return; }
+      cEl.textContent = n; cEl.classList.remove('hidden'); sfx.beep(); n--;
+      setTimeout(step, 1000);
+    };
+    step();
+  }
+
+  function renderOppHud() {
+    const on = duel && !!me.code;
+    $('sOpp').classList.toggle('hidden', !on);
+    if (!on) return;
+    $('oppName').textContent = opp ? cleanName(opp.name) : 'החבר התנתק';
+    $('vOpp').textContent = opp ? (+opp.score || 0) : '—';
+  }
+
+  function renderDuelResult() {
+    const el = $('duelRes');
+    if (!duel) { el.classList.add('hidden'); return; }
+    if (state !== 'over') return;
+    el.classList.remove('hidden'); el.className = '';
+    const away = !opp || (performance.now() - oppChangedAt > 8000 && opp.phase === 'play');
+    if (away) { el.textContent = 'החבר התנתק באמצע המשחק'; return; }
+    const nm = cleanName(opp.name), os = +opp.score || 0;
+    if (opp.phase !== 'done') { el.textContent = 'ממתינים ש' + nm + ' יסיים… (כרגע ' + os + ')'; return; }
+    if (score > os) { el.textContent = '🏆 ניצחת! ' + score + ' מול ' + os + ' של ' + nm; el.classList.add('win'); }
+    else if (score < os) { el.textContent = nm + ' ניצח/ה: ' + os + ' מול ' + score; el.classList.add('lose'); }
+    else { el.textContent = 'תיקו! ' + score + ' לשניכם'; el.classList.add('tie'); }
+  }
+
+  function duelTick(dt) {
+    pubTimer -= dt;
+    if (pubTimer <= 0) { pubTimer = state === 'play' ? 0.35 : 1; pub(); renderOppHud(); if (state === 'over') renderDuelResult(); }
+  }
+
+  // ---------- flow ----------
+  function startGame(d) {
+    ensureAudio();
+    duel = !!d;
+    gMode = d ? d.mode : mode;
+    gSets = d ? d.sets.slice() : selSets.slice();
+    if (!duel) { me.phase = 'idle'; }
+    loadBest();
+    $('sBest').classList.toggle('hidden', duel);
+    reset(duel ? d.seed : null);
+    if (duel) { me.phase = 'play'; me.ready = false; pubTimer = 0; pub(); }
+    state = 'play';
+    ['menu', 'over', 'duel'].forEach(id => $(id).classList.add('hidden'));
+    renderOppHud();
+    $('againBtn').textContent = duel ? 'חזרה לחדר' : 'שחקו שוב';
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  }
+
+  function showMenu() {
+    if (duelOn || me.code) leaveRoom();
+    duel = false; state = 'menu';
+    gMode = mode; gSets = selSets.slice(); loadBest();
+    $('sBest').classList.remove('hidden');
+    reset();
+    renderOppHud();
+    ['over', 'duel'].forEach(id => $(id).classList.add('hidden'));
+    $('menu').classList.remove('hidden');
+    $('startBtn').focus({ preventScroll: true });
+  }
+
+  function endGame() {
+    state = 'over';
+    sfx.end();
+    $('overTitle').textContent = duel ? 'הזמן נגמר!' : 'נגמרו הלבבות!';
+    const total = correctN + wrongN;
+    const acc = total ? Math.round(correctN / total * 100) : 0;
+    const record = !duel && score > best;
+    if (record) { best = score; save(bestKey(), String(best)); }
+    $('fScore').textContent = score;
+    $('fOk').textContent = correctN;
+    $('fAcc').textContent = acc + '%';
+    $('fCombo').textContent = bestCombo;
+    $('fLevel').textContent = level;
+    $('record').textContent = duel ? '' : (record && score > 0 ? '🏆 שיא חדש!' : (best ? 'השיא שלך: ' + best : ''));
+    const box = $('missed');
+    box.innerHTML = '';
+    if (mistakes.length) {
+      const h = document.createElement('h3'); h.textContent = 'מילים לתרגול'; box.append(h);
+      const chips = document.createElement('div'); chips.className = 'chips';
+      for (const p of mistakes.slice(0, 12)) {
+        const s = document.createElement('span');
+        const en = document.createElement('bdi'); en.dir = 'ltr'; en.textContent = p[0];
+        s.append(en, ' = ', p[1]);
+        chips.append(s);
+      }
+      box.append(chips);
+    }
+    updateHud();
+    if (duel) { me.phase = 'done'; pub(); pubTimer = 1; renderDuelResult(); }
+    $('over').classList.remove('hidden');
+    $('againBtn').focus({ preventScroll: true });
+  }
+
+  // ---------- input ----------
+  function toLogical(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H };
+  }
+  function aimAt(p) { aim = clampAim(Math.atan2(p.x - GX, Math.max(GY - p.y, 24))); }
+  canvas.addEventListener('pointermove', e => {
+    if (state !== 'play') return;
+    const p = toLogical(e);
+    pointer = e.pointerType === 'mouse' ? p : null;
+    aimAt(p);
+  });
+  canvas.addEventListener('pointerdown', e => {
+    if (state !== 'play') return;
+    e.preventDefault();
+    const p = toLogical(e);
+    pointer = e.pointerType === 'mouse' ? p : null;
+    aimAt(p);
+    fire();
+  });
+  canvas.addEventListener('pointerleave', () => { pointer = null; });
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  window.addEventListener('keydown', e => {
+    if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+    if (state === 'play' && (e.key === ' ' || e.key.startsWith('Arrow'))) e.preventDefault();
+    keys[e.key] = true;
+    if (state === 'play' && e.key === ' ' && !e.repeat) fire();
+  });
+  window.addEventListener('keyup', e => { keys[e.key] = false; });
+  window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+  $('spk').addEventListener('click', e => { if (q && state === 'play') speak(q.prompt); e.currentTarget.blur(); });
+  $('startBtn').addEventListener('click', () => startGame(null));
+  $('againBtn').addEventListener('click', () => {
+    if (duel) {   // back to the room lobby
+      duel = false; state = 'lobby'; me.phase = 'lobby'; me.ready = false; me.seed = Math.floor(Math.random() * 2e9);
+      gMode = mode; gSets = selSets.slice(); $('sBest').classList.remove('hidden'); reset(); renderOppHud();
+      $('over').classList.add('hidden'); $('duel').classList.remove('hidden'); dMsg(''); pub(); renderLobby();
+    } else startGame(null);
+  });
+  $('menuBtn').addEventListener('click', showMenu);
+
+  // duel buttons
+  $('duelBtn').addEventListener('click', openDuel);
+  $('dBack').addEventListener('click', showMenu);
+  $('dCreate').addEventListener('click', () => enterRoom(String(1000 + Math.floor(Math.random() * 9000)), true));
+  $('dJoin').addEventListener('click', () => {
+    const c = $('dCode').value.replace(/\D/g, '');
+    if (c.length !== 4) { dMsg('הקלידו קוד בן 4 ספרות.'); return; }
+    enterRoom(c, false);
+  });
+  $('dReady').addEventListener('click', () => {
+    me.ready = true; me.phase = 'lobby'; me.seed = Math.floor(Math.random() * 2e9);
+    pub(); renderLobby(); tryStart();
+  });
+  $('dName').addEventListener('input', () => { me.name = cleanName($('dName').value); });
+
+  // menu options
+  function markOpts() {
+    document.querySelectorAll('#modes .opt').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+    document.querySelectorAll('#sets .opt').forEach(b => b.classList.toggle('on', selSets.includes(b.dataset.set)));
+    $('auto').checked = autoSpeak;
+  }
+  for (const id of Object.keys(SETS)) {
+    const b = document.createElement('button');
+    b.className = 'opt'; b.dataset.set = id;
+    b.append(SETS[id].name);
+    const s = document.createElement('small'); s.textContent = SETS[id].lines.length + ' מילים'; b.append(s);
+    $('sets').append(b);
+  }
+  $('modes').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    mode = b.dataset.mode; save('kaliya-eng-mode', mode); gMode = mode; markOpts(); loadBest();
+  });
+  $('sets').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const id = b.dataset.set;
+    if (selSets.includes(id)) { if (selSets.length === 1) return; selSets = selSets.filter(x => x !== id); }
+    else selSets = selSets.concat(id);
+    save('kaliya-eng-sets', JSON.stringify(selSets)); gSets = selSets.slice(); markOpts(); loadBest(); reset();
+  });
+  $('auto').addEventListener('change', e => { autoSpeak = e.target.checked; save('kaliya-eng-auto', autoSpeak ? '1' : '0'); });
+  markOpts();
+
+  if (location.hash === '#debug') window.__dbg = {
+    get q() { return q; }, get targets() { return targets; }, get state() { return state; }, get opp() { return opp; },
+    get me() { return me; }, get qt() { return qTarget(); }, relabel(i, en, lang) { const pr = WORDS.find(w => w[0] === en); setLabel(targets[i], pr, lang); targets[i].vx = 0; targets[i].x = 200 + i * 130; }, get score() { return score; }, setTime(v) { time = v; }, exposure: t => exposure(t, activeTargets()),
+  };
+
+  layoutReady = true;
+  loadBest();
+  reset();
+  state = 'menu';
+  $('startBtn').focus({ preventScroll: true });
+  requestAnimationFrame(frame);
+  initRoom();
+  initInstall();
+  // standalone app: online duels need the shared Claude page, so hide that button here
+  if (!(window.claude && window.claude.use)) $('duelBtn').classList.add('hidden');
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
