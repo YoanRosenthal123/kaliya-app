@@ -79,6 +79,9 @@
     background:rgba(8,13,36,.8);border:1px solid var(--line);border-radius:1em;padding:.3em 1.4em .4em;
     backdrop-filter:blur(4px);box-shadow:0 8px 30px rgba(0,0,0,.35)}
   #bLabel{font-size:.7em;color:var(--muted)}
+  #banner.gold{border-color:var(--gold);box-shadow:0 0 24px rgba(255,207,63,.55),0 8px 30px rgba(0,0,0,.35);background:rgba(40,30,6,.88)}
+  #banner.gold #bLabel{color:var(--gold);font-weight:800}
+  #banner.gold #bWord{color:#ffe28a}
   #bWord{font-size:1.9em;font-weight:900;line-height:1.1;color:#fff;display:inline-block;overflow-wrap:anywhere}
   #bWord.long{font-size:1.35em}
   #banner.pop #bWord{animation:pop .35s ease-out}
@@ -149,6 +152,7 @@
   .plist div{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:.8em;padding:.45em .8em;
     display:flex;justify-content:space-between;gap:.5em}
   .plist .st{color:var(--muted)} .plist .st.ok{color:var(--green)}
+  #dShareMsg{min-height:1.2em;color:var(--green);font-size:.9em;margin-top:.3em}
   #dMsg{min-height:1.3em;color:#ffb0b0;margin-top:.4em;font-size:.92em}
   #duelRes{font-size:1.15em;font-weight:900;margin:.4em 0}
   #duelRes.win{color:var(--green)} #duelRes.lose{color:#ff9a9a} #duelRes.tie{color:var(--gold)}
@@ -188,6 +192,9 @@
         <span class="ok">נכון: <bdi dir="ltr">+100</bdi></span>
         <span class="bad">טעות: ❤️ אחד פחות (יש 5)</span>
         <span>3 נכונות ברצף = מכפיל</span>
+        <span>⚡ תוך 3 שניות = בונוס</span>
+        <span>⭐ מילת זהב = פי 3</span>
+        <span>10 ברצף = ❤️ חוזר</span>
         <span>בלי הגבלת זמן. בדו־קרב יש שעון</span>
       </div>
       <h3>המילה למעלה</h3>
@@ -225,8 +232,10 @@
         </div>
       </div>
       <div id="dStep2" class="hidden">
-        <p>קוד החדר – שלחו אותו לחבר:</p>
+        <p>שלחו לחבר את הקישור. הוא לוחץ עליו ונכנס ישר לחדר:</p>
         <div class="code" id="dCodeShow">0000</div>
+        <div class="btns"><button class="go alt" id="dShare">📤 שליחת קישור לחבר</button></div>
+        <div id="dShareMsg"></div>
         <div class="plist" id="dPlayers"></div>
         <p id="dSettings"></p>
         <button class="go" id="dReady">אני מוכן!</button>
@@ -530,14 +539,14 @@
     recentQ.push(p); if (recentQ.length > 8) recentQ.shift();
     return p;
   }
-  let mixStart = 0, qCount = 0;
+  let mixStart = 0, qCount = 0, gameT = 0, qStartT = 0;
   function makeQ() {
     const pair = nextPair();
     let dir = gMode;
     if (gMode === 'mix') dir = ((mixStart + Math.floor(qCount / 5)) % 2) ? 'he2en' : 'en2he';   // switches every 5 questions
     qCount++;
     const e2h = dir === 'en2he';
-    return { pair, dir, missed: false,
+    return { pair, dir, missed: false, golden: qCount % 7 === 0,   // every 7th word is a golden word: triple points
       prompt: e2h ? pair[0] : pair[1], promptLang: e2h ? 'en' : 'he',
       answer: e2h ? pair[1] : pair[0], answerLang: e2h ? 'he' : 'en' };
   }
@@ -551,6 +560,8 @@
     w.classList.toggle('long', q.prompt.length > 15);
     $('spk').classList.toggle('hidden', !(en && (ttsNs || 'speechSynthesis' in window)));
     const b = $('banner');
+    b.classList.toggle('gold', !!q.golden);
+    if (q.golden) $('bLabel').textContent = '⭐ מילת זהב – פי 3 נקודות! ⭐';
     b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
   }
 
@@ -649,7 +660,7 @@
   const qTarget = () => q ? targets.find(t => live(t) && t.pair === q.pair) || null : null;
   function advanceQuestion() {
     const prev = q;
-    q = nextQ || makeQ(); nextQ = makeQ(); showBanner();
+    q = nextQ || makeQ(); nextQ = makeQ(); qStartT = gameT; showBanner();
     // mixed mode: when the answer language flips, the old words fade out so every word on screen is in the answer language
     if (prev && prev.answerLang !== q.answerLang) for (const t of targets) if (!t.hit) { t.retire = true; t.fadeOut = 0; }
   }
@@ -660,7 +671,7 @@
   const laneDir = i => (i % 2 === 0 ? 1 : -1);
   function laneSpeed(i) {
     if (laneRand[i] === undefined) laneRand[i] = 0.85 + Math.random() * 0.4;
-    return Math.min((185 + level * 24) * laneRand[i], 520) * Math.max(0.7, W / 800);
+    return Math.min((180 + level * 32) * laneRand[i], 640) * Math.max(0.7, W / 800);
   }
   function refreshSpeeds() { for (const t of targets) t.vx = laneDir(t.lane) * laneSpeed(t.lane); }
 
@@ -710,6 +721,7 @@
   }
 
   function reset(seed) {
+    gameT = 0; qStartT = 0;
     score = 0; lives = LIVES; time = GAME_TIME; combo = 0; bestCombo = 0; correctN = 0; wrongN = 0; level = 1;
     bullets = []; targets = []; particles = []; floaters = []; queue = []; mistakes = []; q = null; nextQ = null; recentQ = []; laneRand = [];
     aim = 0; recoil = 0; cooldown = 0; spawnTimer = 0; shake = 0; expTimer = 0; swapLock = 0;
@@ -726,10 +738,11 @@
     const l = BARREL - recoil;
     return { x: GX + Math.sin(aim) * l, y: GY - Math.cos(aim) * l };
   }
-  function fire() {
+  // lock: the word the player tapped. That shot flies to it and passes through every other word.
+  function fire(lock) {
     if (state !== 'play' || cooldown > 0) return;
     const m = muzzle();
-    bullets.push({ x: m.x, y: m.y, px: m.x, py: m.y, vx: Math.sin(aim) * BULLET_SPEED, vy: -Math.cos(aim) * BULLET_SPEED });
+    bullets.push({ x: m.x, y: m.y, px: m.x, py: m.y, vx: Math.sin(aim) * BULLET_SPEED, vy: -Math.cos(aim) * BULLET_SPEED, lock: lock || null });
     cooldown = COOLDOWN; recoil = 14;
     for (let i = 0; i < 6; i++) {
       const a = aim + (Math.random() - 0.5) * 0.9, s = 80 + Math.random() * 200;
@@ -787,11 +800,16 @@
     if (cur && t.pair === cur.pair) {
       t.result = 'ok';
       combo++; bestCombo = Math.max(bestCombo, combo); correctN++;
-      const pts = 100 * mult();
+      const quick = gameT - qStartT < 3;   // answered within 3 seconds
+      const pts = (100 + (quick ? 50 : 0)) * mult() * (cur.golden ? 3 : 1);
       score += pts;
       if (duel) time = Math.min(time + 2, MAX_TIME);
-      burst(t.x, t.y, ['#46e08a', '#ffffff', '#b9ffd8'], 26, 260);
-      floater(t.x, t.y - t.b - 8, '+' + pts, '#7dffb2', 28);
+      burst(t.x, t.y, cur.golden ? ['#ffcf3f', '#ffffff', '#ffe9a0'] : ['#46e08a', '#ffffff', '#b9ffd8'], cur.golden ? 44 : 26, cur.golden ? 330 : 260);
+      floater(t.x, t.y - t.b - 8, '+' + pts, cur.golden ? '#ffd76a' : '#7dffb2', cur.golden ? 34 : 28);
+      if (quick) floater(t.x, t.y - t.b - 40, '⚡ מהיר!', '#9be7ff', 18);
+      if (!duel && combo % 10 === 0 && lives < LIVES) {   // 10 in a row gives a heart back
+        lives++; floater(W / 2, 205, '+❤️ לב חוזר!', '#ff9ab0', 26); sfx.up();
+      }
       if (duel) floater(t.x, t.y + t.b + 18, '+2 שניות', '#9be7ff', 15);
       sfx.good(combo);
       buzz(25);
@@ -838,6 +856,7 @@
   }
 
   function update(dt) {
+    gameT += dt;
     cooldown = Math.max(0, cooldown - dt);
     recoil = Math.max(0, recoil - dt * 70);
     shake = Math.max(0, shake - dt * 30);
@@ -856,6 +875,19 @@
     moveTargets(dt);
 
     for (const b of bullets) {
+      if (b.lock) {
+        // aimed shot: steer to the tapped word; nothing else can stop it
+        const t = b.lock;
+        if (!live(t)) { b.dead = true; continue; }
+        const dx = t.x - b.x, dy = t.y - b.y, d = Math.hypot(dx, dy) || 1;
+        b.vx = dx / d * BULLET_SPEED; b.vy = dy / d * BULLET_SPEED;
+        b.px = b.x; b.py = b.y;
+        const step = BULLET_SPEED * dt;
+        if (step >= d || inPill(t, b.x, b.y)) { b.x = t.x; b.y = t.y; onHit(t); b.dead = true; continue; }
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        if (hitTest(t, b.px, b.py, b.x, b.y)) { onHit(t); b.dead = true; }
+        continue;
+      }
       b.px = b.x; b.py = b.y;
       b.x += b.vx * dt; b.y += b.vy * dt;
       let hit = false;
@@ -1355,13 +1387,22 @@
     pointer = e.pointerType === 'mouse' ? p : null;
     aimAt(p);
   });
+  // the word under a tap (a little extra room for fingers); the right answer is drawn on top, so it wins ties
+  function targetAt(p) {
+    const pad = 10, qt = qTarget();
+    const hits = targets.filter(t => live(t) && inPill({ x: t.x, y: t.y, a: t.a + pad, b: t.b + pad }, p.x, p.y));
+    if (!hits.length) return null;
+    if (qt && hits.includes(qt) && inPill(qt, p.x, p.y)) return qt;
+    return hits.sort((u, v) => Math.hypot(u.x - p.x, u.y - p.y) - Math.hypot(v.x - p.x, v.y - p.y))[0];
+  }
   canvas.addEventListener('pointerdown', e => {
     if (state !== 'play') return;
     e.preventDefault();
     const p = toLogical(e);
     pointer = e.pointerType === 'mouse' ? p : null;
-    aimAt(p);
-    fire();
+    const t = targetAt(p);
+    aimAt(t ? { x: t.x, y: t.y } : p);
+    fire(t);
   });
   canvas.addEventListener('pointerleave', () => { pointer = null; });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -1453,7 +1494,32 @@
     me.ready = true; me.phase = 'lobby'; me.seed = Math.floor(Math.random() * 2e9);
     pub(); renderLobby(); tryStart();
   });
-  $('dName').addEventListener('input', () => { me.name = cleanName($('dName').value); });
+  $('dName').addEventListener('input', () => { me.name = cleanName($('dName').value); save('kaliya-name', $('dName').value); });
+  try { const nm = localStorage.getItem('kaliya-name'); if (nm) { $('dName').value = nm; me.name = cleanName(nm); } } catch (e) {}
+
+  // invite link: <game address>?room=1234 opens the game straight into that room
+  const inviteUrl = code => location.origin + location.pathname.replace(/index\.html$/, '') + '?room=' + code;
+  $('dShare').addEventListener('click', async () => {
+    const url = inviteUrl(me.code), text = 'בוא לדו־קרב באנגלית ב"קליע למטרה"! קוד החדר: ' + me.code;
+    const done = m => { $('dShareMsg').textContent = m; };
+    try {
+      if (navigator.share) { await navigator.share({ title: 'קליע למטרה – דו־קרב', text, url }); done('נשלח! מחכים שהחבר ייכנס…'); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(text + ' ' + url); done('הקישור הועתק – הדביקו אותו בהודעה לחבר'); }
+    catch (e) { done(url); }
+  });
+  function openInvite() {
+    let code = '';
+    try { code = (new URLSearchParams(location.search).get('room') || '').replace(/\D/g, '').slice(0, 4); } catch (e) {}
+    if (code.length !== 4) return;
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    openDuel();
+    $('dCode').value = code;
+    const intro0 = $('dIntro').textContent;
+    $('dBack').addEventListener('click', () => { $('dIntro').textContent = intro0; }, { once: true });
+    dMsg('');
+    $('dIntro').textContent = 'הוזמנת לדו־קרב! קוד החדר: ' + code + '. כתבו את השם שלכם ולחצו "הצטרפו".';
+  }
 
   // menu options
   function markOpts() {
@@ -1494,6 +1560,7 @@
   $('startBtn').focus({ preventScroll: true });
   requestAnimationFrame(frame);
   initRoom();
+  openInvite();
   initInstall();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
