@@ -40,6 +40,24 @@
   .portrait #fb{font-size:clamp(11px,3cqw,18px);max-width:36cqw;bottom:3cqw}
   .portrait .card{font-size:clamp(11px,3.1cqw,19px);width:94%}
   .portrait #count{font-size:40cqw}
+  /* phone screens: menus fill the screen like a mobile game, with big thumb-sized buttons */
+  .portrait .screen{align-items:stretch;justify-content:stretch;background:radial-gradient(ellipse at 50% 30%,rgba(20,36,90,.94),rgba(5,8,20,.97))}
+  .portrait .card{width:100%;max-height:100%;border:0;border-radius:0;background:none;box-shadow:none;
+    font-size:clamp(14px,4.3cqw,20px);padding:1.4em 1.1em 1.2em;display:flex;flex-direction:column}
+  .portrait .card>:first-child{margin-top:auto} .portrait .card>:last-child{margin-bottom:auto}   /* centred, but still scrolls on short screens */
+  .portrait .card h1{font-size:2.5em}
+  .portrait .legend{font-size:.82em}
+  .portrait .opt{padding:.7em .6em;border-radius:1em;min-height:3.2em}
+  .portrait #sets .opt{flex:1 1 40%}
+  .portrait .btns{flex-direction:column;align-items:stretch;gap:.7em;margin-top:.4em}
+  .portrait button.go{font-size:1.35em;padding:.7em 1em;border-radius:1em}
+  .portrait button.ghost{padding:.75em 1em;border-radius:1em}
+  .portrait .chk{padding:.4em 0}
+  .portrait .grid3{grid-template-columns:repeat(2,1fr)}
+  .portrait .final{font-size:4em}
+  @media (pointer:coarse){ .kbd{display:none} }
+  #pause.off{display:none !important}
+  #iosHelp{font-size:.92em;color:var(--text);background:rgba(77,163,255,.12);border:1px solid var(--line);border-radius:1em;padding:.6em .8em;margin:.5em 0 0;line-height:1.6}
 
   #hud{position:absolute;top:0;left:0;right:0;display:flex;gap:1.1cqw;padding:1.4cqw 1.6cqw;
     pointer-events:none;align-items:stretch;font-size:clamp(11px,2.4cqw,21px)}
@@ -52,7 +70,7 @@
   #sOpp{border-color:rgba(255,154,61,.7)}
   #sOpp b{color:#ffb35c}
   .grow{flex:1}
-  #mute,#fs{pointer-events:auto;cursor:pointer;background:rgba(8,13,36,.62);border:1px solid var(--line);color:var(--text);
+  #mute,#fs,#pause{pointer-events:auto;cursor:pointer;background:rgba(8,13,36,.62);border:1px solid var(--line);color:var(--text);
     border-radius:.8em;padding:0 .8em;font-size:1.1em;font-family:inherit}
   @keyframes pulse{from{opacity:1}to{opacity:.45}}
 
@@ -150,6 +168,7 @@
     <div class="stat" id="sBest"><small>שיא</small><b id="vBest">0</b></div>
     <button id="fs" class="hud-btn" title="מסך מלא" aria-label="מסך מלא">⛶</button>
     <button id="mute" title="שמע" aria-label="הפעלה או השתקת שמע">🔊</button>
+    <button id="pause" class="off" title="הפסקה" aria-label="הפסקה">⏸</button>
   </div>
 
   <div id="banner">
@@ -185,6 +204,8 @@
         <button class="go alt" id="duelBtn">⚔ מול חבר</button>
       </div>
       <button class="ghost hidden" id="installBtn">⬇ התקנה כאפליקציה</button>
+      <button class="ghost hidden" id="pwaBtn">📲 הוספה למסך הבית</button>
+      <div id="iosHelp" class="hidden">באייפון: לחצו על כפתור השיתוף <b>⬆︎</b> בתחתית ספארי, ואז על <b>"הוספה למסך הבית"</b>. המשחק יופיע עם אייקון, כמו אפליקציה.</div>
       <p class="kbd">עכבר / מגע: כוונו ולחצו לירי &nbsp;·&nbsp; מקלדת: ← → לכיוון, רווח לירי</p>
     </div>
   </div>
@@ -212,6 +233,18 @@
       </div>
       <div id="dMsg"></div>
       <button class="ghost" id="dBack">חזרה לתפריט</button>
+    </div>
+  </div>
+
+  <!-- paused -->
+  <div id="paused" class="screen hidden">
+    <div class="card">
+      <h1>הפסקה</h1>
+      <p>המשחק מחכה לך.</p>
+      <div class="btns">
+        <button class="go" id="resumeBtn">▶ המשך</button>
+        <button class="ghost" id="pMenuBtn">יציאה לתפריט</button>
+      </div>
     </div>
   </div>
 
@@ -319,16 +352,16 @@
     canvas.height = Math.round(r.height * dpr);
     scale = canvas.width / W;
   }
-  window.addEventListener('resize', () => { const w0 = W, h0 = H; resize(); if (layoutReady && (w0 !== W || h0 !== H) && state !== 'play') reset(); });
+  window.addEventListener('resize', () => { const w0 = W, h0 = H; resize(); if (layoutReady && (w0 !== W || h0 !== H) && state !== 'play' && state !== 'paused') reset(); });
   resize();
 
   // ---------- settings / storage ----------
-  let mode = 'en2he', selSets = ['A', 'B', 'C', 'D'], autoSpeak = false, best = 0;
+  let mode = 'en2he', selSets = ['A', 'B', 'C', 'D'], autoSpeak = true, best = 0;
   try {
     const m = localStorage.getItem('kaliya-eng-mode'); if (['en2he', 'he2en', 'mix'].includes(m)) mode = m;
     const s = JSON.parse(localStorage.getItem('kaliya-eng-sets') || 'null');
     if (Array.isArray(s) && s.length && s.every(x => SETS[x])) selSets = s;
-    autoSpeak = localStorage.getItem('kaliya-eng-auto') === '1';
+    autoSpeak = localStorage.getItem('kaliya-eng-auto') !== '0';   // on unless turned off
   } catch (e) {}
   const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const bestKey = () => 'kaliya-eng2-best-' + gMode + '-' + gSets.slice().sort().join('');
@@ -383,15 +416,57 @@
     beep()  { tone(700, 0.15, 'sine', 0.2); },
     go()    { tone(1000, 0.35, 'sine', 0.22); },
   };
+  // English voice for reading words aloud (Android Chrome needs a voice picked and a short gap after cancel)
+  let enVoice = null, speakTimer = 0;
+  function pickVoice() {
+    try {
+      const vs = window.speechSynthesis.getVoices() || [];
+      const en = vs.filter(v => /^en[-_]/i.test(v.lang) || v.lang === 'en');
+      enVoice = en.find(v => /en[-_]US/i.test(v.lang) && v.localService) || en.find(v => /en[-_]US/i.test(v.lang)) ||
+        en.find(v => /en[-_]GB/i.test(v.lang)) || en[0] || null;
+    } catch (e) {}
+  }
+  if ('speechSynthesis' in window) {
+    pickVoice();
+    try { window.speechSynthesis.addEventListener('voiceschanged', pickVoice); } catch (e) { window.speechSynthesis.onvoiceschanged = pickVoice; }
+    // the first tap unlocks speech on phones
+    const unlock = () => {
+      document.removeEventListener('pointerdown', unlock, true);
+      try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; window.speechSynthesis.speak(u); } catch (e) {}
+    };
+    document.addEventListener('pointerdown', unlock, true);
+  }
   function speak(text) {
     if (muted) return;
     try {
       if (ttsNs) { ttsNs.speak(text, { language: 'en', rate: 0.9 }).catch(() => {}); return; }
       if (!('speechSynthesis' in window)) return;
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'en-US'; u.rate = 0.85;
-      window.speechSynthesis.speak(u);
+      const ss = window.speechSynthesis;
+      if (!enVoice) pickVoice();
+      const go = () => {
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = enVoice ? enVoice.lang : 'en-US'; if (enVoice) u.voice = enVoice;
+        u.rate = 0.85; u.volume = 1;
+        ss.speak(u);
+        if (ss.paused) ss.resume();
+      };
+      clearTimeout(speakTimer);
+      if (ss.speaking || ss.pending) { ss.cancel(); speakTimer = setTimeout(go, 80); } else go();
+    } catch (e) {}
+  }
+  // phone vibration (haptics); silent along with the sound
+  function buzz(p) { if (muted || !navigator.vibrate) return; try { navigator.vibrate(p); } catch (e) {} }
+  const isPhone = () => matchMedia('(pointer:coarse)').matches;
+  const isStandalone = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
+  // on a phone browser, starting a game goes full screen and keeps the screen upright, like a real phone game
+  function phoneFullscreen() {
+    try {
+      if (!isPhone() || isStandalone() || document.fullscreenElement || document.webkitFullscreenElement) return;
+      const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (!req) return;
+      const r = req.call(el, { navigationUI: 'hide' });
+      const lock = () => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait').catch(() => {}); } catch (e) {} };
+      if (r && r.then) r.then(lock, () => {}); else lock();
     } catch (e) {}
   }
   // fullscreen (app-like)
@@ -661,6 +736,7 @@
       particles.push({ x: m.x, y: m.y, vx: Math.sin(a) * s, vy: -Math.cos(a) * s, life: 0.25, max: 0.25, c: '#ffd36b', s: 2.5 });
     }
     sfx.shoot();
+    buzz(8);
   }
 
   function bulletReaches(b, t) {
@@ -718,6 +794,7 @@
       floater(t.x, t.y - t.b - 8, '+' + pts, '#7dffb2', 28);
       if (duel) floater(t.x, t.y + t.b + 18, '+2 שניות', '#9be7ff', 15);
       sfx.good(combo);
+      buzz(25);
       feedback(true, cur.pair);
       if (autoSpeak) speak(cur.pair[0]);
       if (cur.missed && !duel) queue.splice(Math.min(6, queue.length), 0, cur.pair);   // practise it again later
@@ -734,6 +811,7 @@
       floater(t.x, t.y + t.b + 18, duel ? '−3 שניות' : '−❤️', '#ffb0b0', 15);
       shake = 6;
       sfx.bad();
+      buzz([70, 50, 70]);
       if (cur) {
         feedback(false, cur.pair);
         if (autoSpeak) speak(cur.pair[0]);
@@ -885,7 +963,8 @@
     ctx.fillStyle = fl; ctx.fillRect(-20, H - 70, W + 40, 90);
     ctx.fillStyle = 'rgba(160,185,255,.35)'; ctx.fillRect(-20, H - 70, W + 40, 2);
 
-    if (state === 'play') {
+    const live = state === 'play' || state === 'paused';
+    if (live) {
       const m = muzzle();
       ctx.save();
       ctx.setLineDash([6, 10]); ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 1.5;
@@ -894,7 +973,7 @@
       ctx.restore();
     }
 
-    const qt = state === 'play' ? qTarget() : null;   // the right word is drawn on top, so nothing hides it
+    const qt = live ? qTarget() : null;   // the right word is drawn on top, so nothing hides it
     for (const t of targets) if (t !== qt) drawTarget(t);
     if (qt) drawTarget(qt);
 
@@ -939,7 +1018,7 @@
   let last = performance.now();
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    if (state === 'play') update(dt); else idleUpdate(dt);
+    if (state === 'play') update(dt); else if (state !== 'paused') idleUpdate(dt);
     render();
     requestAnimationFrame(frame);
   }
@@ -1011,11 +1090,86 @@
 
   async function initRoom() {
     try {
-      if (!window.claude || !window.claude.use) return;
-      const [r, t] = await Promise.all([window.claude.use('room').catch(() => null), window.claude.use('tts').catch(() => null)]);
-      if (t) { ttsNs = t; }
-      if (r) { rt = r; rt.onPeers(onPeers); }
+      if (window.claude && window.claude.use) {
+        const [r, t] = await Promise.all([window.claude.use('room').catch(() => null), window.claude.use('tts').catch(() => null)]);
+        if (t) { ttsNs = t; }
+        if (r) { rt = r; rt.onPeers(onPeers); return; }
+      }
     } catch (e) {}
+    rt = webRoom(); rt.onPeers(onPeers);   // outside Claude (GitHub Pages, phone app): online rooms over a public relay
+  }
+
+  // Online rooms for the standalone app. Each player's state is published (retained) to
+  // kaliya-lematara/v1/<room code>/<player id> on a free public MQTT relay. Only the name,
+  // score and game settings are sent. A player that stops sending for 12 s counts as gone.
+  function webRoom() {
+    const BASE = 'kaliya-lematara/v1/';
+    const SERVERS = [{ host: 'broker.emqx.io', port: 8084, protocol: 'wss' }, { host: 'broker.hivemq.com', port: 8884, protocol: 'wss' }];
+    let client = null, loading = null, cb = () => {}, mine = null, topic = '', sub = '', beat = 0;
+    const peers = new Map();   // uid -> { s: state, seen: ms }
+    const emit = () => cb(Array.from(peers.values()).map(p => p.s));
+    function load() {
+      if (window.mqtt) return Promise.resolve();
+      if (!loading) loading = new Promise((ok, fail) => {
+        const sc = document.createElement('script'); sc.src = 'mqtt.min.js';
+        sc.onload = ok; sc.onerror = () => { loading = null; fail(); }; document.head.append(sc);
+      });
+      return loading;
+    }
+    async function connect() {
+      if (client) return client;
+      await load();
+      if (client) return client;
+      client = window.mqtt.connect({ servers: SERVERS, path: '/mqtt', transformWsUrl: u => u.replace(/\/*(mqtt)?$/, '/mqtt'), protocolVersion: 5, keepalive: 20, reconnectPeriod: 2000, connectTimeout: 8000,
+        clientId: 'kaliya_' + me.uid + '_' + Math.random().toString(36).slice(2, 6), clean: true });
+      client.on('connect', () => { if (sub) client.subscribe(sub); if (mine) send(); });
+      client.on('message', (t, buf) => {
+        if (!t.startsWith(BASE)) return;
+        const uid = t.split('/').pop();
+        if (uid === me.uid) return;
+        let s = null;
+        try { s = buf && buf.length ? JSON.parse(new TextDecoder().decode(buf)) : null; } catch (e) {}
+        const fresh = s && typeof s.t === 'number' && Math.abs(Date.now() - s.t) < 60000;   // ignore leftovers from old games
+        if (s && fresh && s.k === 'kaliya' && s.uid === uid) peers.set(uid, { s, seen: Date.now() }); else peers.delete(uid);
+        emit();
+      });
+      return client;
+    }
+    function send() {
+      if (!client || !topic) return;
+      // retained so a friend who joins later sees us; expires after 15 s so old rooms never linger
+      try { client.publish(topic, mine ? JSON.stringify(Object.assign({ t: Date.now() }, mine)) : '', { retain: true, qos: 0, properties: { messageExpiryInterval: 15 } }); } catch (e) {}
+    }
+    function setRoom(code) {
+      const nt = code ? BASE + code + '/' + me.uid : '';
+      if (nt === topic) return;
+      if (topic) { const old = topic; try { client && client.publish(old, '', { retain: true, qos: 0 }); } catch (e) {} }   // leave the old room
+      if (sub && client) try { client.unsubscribe(sub); } catch (e) {}
+      peers.clear(); emit();
+      topic = nt; sub = code ? BASE + code + '/+' : '';
+      if (client) {
+        try { client.options.will = topic ? { topic, payload: '', retain: true, qos: 0 } : undefined; } catch (e) {}   // clears us if the phone drops off
+        if (sub) client.subscribe(sub);
+      }
+    }
+    clearInterval(beat);
+    beat = setInterval(() => {   // heartbeat + drop players that went quiet
+      if (topic && mine) send();
+      const now = Date.now(); let gone = false;
+      for (const [k, p] of peers) if (now - p.seen > 12000) { peers.delete(k); gone = true; }
+      if (gone) emit();
+    }, 4000);
+    window.addEventListener('pagehide', () => { if (topic && client) try { client.publish(topic, '', { retain: true, qos: 0 }); } catch (e) {} });
+    return {
+      web: true,
+      get online() { return !!(client && client.connected); },
+      onPeers(f) { cb = f; },
+      warm() { connect().catch(() => {}); },
+      presence(s) {
+        mine = s && s.code ? s : null;
+        connect().then(() => { setRoom(mine ? mine.code : ''); if (mine) send(); }).catch(() => {});
+      },
+    };
   }
 
   const cmp = (a, b) => (a.seed - b.seed) || (a.uid < b.uid ? -1 : 1);
@@ -1034,6 +1188,8 @@
     $('menu').classList.add('hidden'); $('over').classList.add('hidden'); $('duel').classList.remove('hidden');
     $('dStep1').classList.toggle('hidden', !!me.code);
     $('dStep2').classList.toggle('hidden', !me.code);
+    if (rt && rt.warm) rt.warm();
+    markAway();
     dMsg(rt ? '' : 'החיבור למשחק מקוון עדיין לא מוכן. אם זה נמשך – פתחו את המשחק דרך הקישור המשותף והמתינו רגע.');
     renderLobby();
   }
@@ -1129,15 +1285,20 @@
     reset(duel ? d.seed : null);
     if (duel) { me.phase = 'play'; me.ready = false; pubTimer = 0; pub(); }
     state = 'play';
-    ['menu', 'over', 'duel'].forEach(id => $(id).classList.add('hidden'));
+    ['menu', 'over', 'duel', 'paused'].forEach(id => $(id).classList.add('hidden'));
+    $('pause').classList.toggle('off', duel);   // a duel runs on a shared clock, so it can't be paused
+    markAway();
+    phoneFullscreen();
     renderOppHud();
     $('againBtn').textContent = duel ? 'חזרה לחדר' : 'שחקו שוב';
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   }
 
-  function showMenu() {
+  function showMenu(fromBack) {
+    if (fromBack !== true) { try { if (history.state && history.state.kaliya) { skipPop = true; history.back(); } } catch (e) {} }
     if (duelOn || me.code) leaveRoom();
     duel = false; state = 'menu';
+    $('pause').classList.add('off'); $('paused').classList.add('hidden');
     gMode = mode; gSets = selSets.slice(); loadBest();
     $('sBest').classList.remove('hidden');
     reset();
@@ -1150,6 +1311,8 @@
   function endGame() {
     state = 'over';
     sfx.end();
+    buzz([120, 80, 260]);
+    $('pause').classList.add('off');
     $('overTitle').textContent = duel ? 'הזמן נגמר!' : 'נגמרו הלבבות!';
     const total = correctN + wrongN;
     const acc = total ? Math.round(correctN / total * 100) : 0;
@@ -1223,6 +1386,60 @@
   });
   $('menuBtn').addEventListener('click', showMenu);
 
+  // pause (solo only): button, Esc/P, and automatically when the phone leaves the game
+  function pauseGame() {
+    if (state !== 'play' || duel) return;
+    state = 'paused'; pointer = null;
+    for (const k in keys) keys[k] = false;
+    try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
+    $('paused').classList.remove('hidden');
+    $('resumeBtn').focus({ preventScroll: true });
+  }
+  function resumeGame() {
+    if (state !== 'paused') return;
+    ensureAudio();
+    $('paused').classList.add('hidden');
+    last = performance.now();
+    state = 'play';
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  }
+  $('pause').addEventListener('click', e => { pauseGame(); e.currentTarget.blur(); });
+
+  // Android "back" (gesture or button): in a game it pauses, from pause / results / lobby it goes to the menu,
+  // and only from the menu does it leave the app. Works by keeping one history step while away from the menu.
+  let skipPop = false;
+  function markAway() { try { if (!(history.state && history.state.kaliya)) history.pushState({ kaliya: 1 }, ''); } catch (e) {} }
+  window.addEventListener('popstate', () => {
+    if (skipPop) { skipPop = false; return; }
+    if (state === 'play' && !duel) { pauseGame(); markAway(); }
+    else if (state === 'play' && duel) { markAway(); }   // a duel keeps running: use the buttons after it ends
+    else if (state !== 'menu') showMenu(true);
+  });
+  $('resumeBtn').addEventListener('click', resumeGame);
+  $('pMenuBtn').addEventListener('click', showMenu);
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Escape' || e.key === 'p' || e.key === 'P' || e.key === 'פ') { if (state === 'play') pauseGame(); else if (state === 'paused') resumeGame(); }
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
+  window.addEventListener('pagehide', pauseGame);
+
+  // "add to home screen": Android/Chrome offers its own install prompt; on iPhone we show how to do it in Safari
+  let installEvt = null;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (!isStandalone()) $('pwaBtn').classList.remove('hidden'); });
+  window.addEventListener('appinstalled', () => { installEvt = null; $('pwaBtn').classList.add('hidden'); $('iosHelp').classList.add('hidden'); });
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (isIOS && !isStandalone() && !(window.claude && window.claude.use)) $('pwaBtn').classList.remove('hidden');
+  $('pwaBtn').addEventListener('click', async () => {
+    if (installEvt) {
+      try { installEvt.prompt(); const r = await installEvt.userChoice; if (r && r.outcome === 'accepted') $('pwaBtn').classList.add('hidden'); } catch (e) {}
+      installEvt = null;
+    } else $('iosHelp').classList.toggle('hidden');
+  });
+
+  // no pinch-zoom or long-press menus while playing (iOS ignores user-scalable=no)
+  ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+  document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
+
   // duel buttons
   $('duelBtn').addEventListener('click', openDuel);
   $('dBack').addEventListener('click', showMenu);
@@ -1278,8 +1495,6 @@
   requestAnimationFrame(frame);
   initRoom();
   initInstall();
-  // standalone app: online duels need the shared Claude page, so hide that button here
-  if (!(window.claude && window.claude.use)) $('duelBtn').classList.add('hidden');
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
