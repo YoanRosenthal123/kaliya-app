@@ -145,6 +145,7 @@
   #missed .chips span{background:rgba(255,90,90,.12);border:1px solid rgba(255,90,90,.4);border-radius:.7em;padding:.15em .65em;font-size:.9em}
   #missed .chips bdi{font-weight:900;color:#fff}
   .kbd{font-size:.8em;opacity:.8}
+  #ver{font-size:.7em;opacity:.5;margin:.6em 0 0}
 
   .code{font-size:3em;font-weight:900;letter-spacing:.2em;color:var(--gold);direction:ltr;margin:.1em 0;
     -webkit-user-select:text;user-select:text}
@@ -195,13 +196,19 @@
         <span>⚡ תוך 3 שניות = בונוס</span>
         <span>⭐ מילת זהב = פי 3</span>
         <span>10 ברצף = ❤️ חוזר</span>
-        <span>בלי הגבלת זמן. בדו־קרב יש שעון</span>
+        <span>בדו־קרב: 90 שניות לשניכם, טעות = −50</span>
       </div>
       <h3>המילה למעלה</h3>
       <div class="row" id="modes">
         <button class="opt" data-mode="en2he">באנגלית<small>המטרות בעברית</small></button>
         <button class="opt" data-mode="he2en">בעברית<small>המטרות באנגלית</small></button>
         <button class="opt" data-mode="mix">מעורב<small>פעם כך ופעם כך</small></button>
+      </div>
+      <h3>רמת קושי</h3>
+      <div class="row" id="diffs">
+        <button class="opt" data-diff="easy">קל<small>לאט, פחות מילים</small></button>
+        <button class="opt" data-diff="normal">רגיל<small>מאיץ בהדרגה</small></button>
+        <button class="opt" data-diff="hard">קשה<small>מהיר, יותר מילים</small></button>
       </div>
       <h3>רשימות מילים</h3>
       <div class="row" id="sets"></div>
@@ -213,6 +220,7 @@
       <button class="ghost hidden" id="installBtn">⬇ התקנה כאפליקציה</button>
       <button class="ghost hidden" id="pwaBtn">📲 הוספה למסך הבית</button>
       <div id="iosHelp" class="hidden">באייפון: לחצו על כפתור השיתוף <b>⬆︎</b> בתחתית ספארי, ואז על <b>"הוספה למסך הבית"</b>. המשחק יופיע עם אייקון, כמו אפליקציה.</div>
+      <p id="ver">גרסה 5</p>
       <p class="kbd">עכבר / מגע: כוונו ולחצו לירי &nbsp;·&nbsp; מקלדת: ← → לכיוון, רווח לירי</p>
     </div>
   </div>
@@ -285,7 +293,7 @@
   let W = 800, H = 600;          // logical size: 800x600 landscape, 480xN portrait (fills the phone screen)
   let GX = W / 2, GY = H - 42;
   const BARREL = 64, MAX_ANGLE = 1.36;
-  const BULLET_SPEED = 1150, COOLDOWN = 0.2, GAME_TIME = 75, MAX_TIME = 120, LIVES = 5;   // solo: no clock, you lose by running out of lives; duel: timed
+  const BULLET_SPEED = 1150, COOLDOWN = 0.2, GAME_TIME = 90, MAX_TIME = 120, LIVES = 5;   // solo: no clock, you lose by running out of lives; duel: timed
   let LANES = [195, 278, 361, 444];
   const RAIL_OFFSET = 46, BOB = 5;
   const FONT = 'Heebo, system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
@@ -373,7 +381,7 @@
     autoSpeak = localStorage.getItem('kaliya-eng-auto') !== '0';   // on unless turned off
   } catch (e) {}
   const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-  const bestKey = () => 'kaliya-eng2-best-' + gMode + '-' + gSets.slice().sort().join('');
+  const bestKey = () => 'kaliya-eng2-best-' + gMode + '-' + gSets.slice().sort().join('') + (gDiff === 'normal' ? '' : '-' + gDiff);
   function loadBest() {
     best = 0;
     try { best = +localStorage.getItem(bestKey()) || 0; } catch (e) {}
@@ -381,7 +389,11 @@
   }
 
   // game-run settings (differ from saved settings in a duel)
-  let gMode = mode, gSets = selSets.slice();
+  let diff = 'normal';
+  try { const d0 = localStorage.getItem('kaliya-diff'); if (['easy', 'normal', 'hard'].includes(d0)) diff = d0; } catch (e) {}
+  let gMode = mode, gSets = selSets.slice(), gDiff = diff;
+  const DIFF = { easy: { speed: 0.72, words: -1, step: 0.7 }, normal: { speed: 1, words: 0, step: 1 }, hard: { speed: 1.3, words: 1, step: 1.3 } };
+  const dk = () => DIFF[gDiff] || DIFF.normal;
 
   // ---------- audio / speech ----------
   let actx = null, muted = false, ttsNs = null;
@@ -663,6 +675,7 @@
     q = nextQ || makeQ(); nextQ = makeQ(); qStartT = gameT; showBanner();
     // mixed mode: when the answer language flips, the old words fade out so every word on screen is in the answer language
     if (prev && prev.answerLang !== q.answerLang) for (const t of targets) if (!t.hit) { t.retire = true; t.fadeOut = 0; }
+    if (targets) for (const t of targets) if (!t.hit && !t.retire && alike(t.pair, q.pair, q.answerLang)) { t.retire = true; t.fadeOut = 0; }
   }
 
   // ---------- targets ----------
@@ -671,9 +684,39 @@
   const laneDir = i => (i % 2 === 0 ? 1 : -1);
   function laneSpeed(i) {
     if (laneRand[i] === undefined) laneRand[i] = 0.85 + Math.random() * 0.4;
-    return Math.min((180 + level * 32) * laneRand[i], 640) * Math.max(0.7, W / 800);
+    const k = dk();
+    return Math.min((180 * k.speed + (level - 1) * 34 * k.step) * laneRand[i], 700) * Math.max(0.7, W / 800);
   }
   function refreshSpeeds() { for (const t of targets) t.vx = laneDir(t.lane) * laneSpeed(t.lane); }
+
+  // words that look or mean alike (כועס / לכעוס, compete / competition) are never on screen with the answer
+  const STOP = new Set(['to', 'a', 'the', 'your', 'my', 'me', 'it', 'of', 'up', 'in', 'on', 'not', 'is', 'you', 'i', 'all', 'do', 'get', 'take', 'make', 'set', 'too', 'what', 's', 'someone', 'one']);
+  function skel(w) {   // Hebrew: drop prefixes and the vowel letters ו/י, so כועס and לכעוס both become כעס
+    w = w.replace(/[^א-תa-z]/gi, '');
+    if (/[א-ת]/.test(w)) {
+      if (w.length > 3) w = w.replace(/^(לה|ל|ה|ו|ב|מ|ש|ת)/, '');
+      return w.replace(/[וי]/g, '').replace(/ך/g, 'כ').replace(/ם/g, 'מ').replace(/ן/g, 'נ').replace(/ף/g, 'פ').replace(/ץ/g, 'צ');
+    }
+    return w.toLowerCase();
+  }
+  const answerOf = (p, lang) => lang === 'he' ? p[1] : p[0];
+  const simCache = new Map();
+  function alike(p1, p2, lang) {
+    if (p1 === p2) return false;
+    const key = (p1[0] < p2[0] ? p1[0] + '|' + p2[0] : p2[0] + '|' + p1[0]) + lang;
+    if (simCache.has(key)) return simCache.get(key);
+    const words = p => answerOf(p, lang).split(/[\s\/,()]+/).map(skel).filter(w => w.length >= 2 && !STOP.has(w));
+    const A = words(p1), B = words(p2);
+    let r = false;
+    for (const a of A) for (const b of B) {
+      if (lang === 'he' && (a.length < 3 || b.length < 3)) continue;   // short Hebrew words (את, לא, הוא) are too common to compare
+      if (a === b) r = true;
+      else if (lang === 'en') { let k = 0; while (k < a.length && a[k] === b[k]) k++; if (k >= 4) r = true; }
+      else for (let i = 0; i + 3 <= a.length && !r; i++) if (b.includes(a.slice(i, i + 3))) r = true;
+    }
+    simCache.set(key, r);
+    return r;
+  }
 
   function spawnTarget() {
     const act = targets.filter(live);
@@ -683,7 +726,8 @@
     if (!shown.has(q.pair)) pair = q.pair;
     else if (nextQ.answerLang === q.answerLang && !shown.has(nextQ.pair)) pair = nextQ.pair;
     else {
-      let cand = pool().filter(p => !shown.has(p) && p !== q.pair && p !== nextQ.pair);
+      let cand = pool().filter(p => !shown.has(p) && p !== q.pair && p !== nextQ.pair && !alike(p, q.pair, lang));
+      if (!cand.length) cand = pool().filter(p => !shown.has(p) && p !== q.pair && p !== nextQ.pair);
       if (!cand.length) cand = pool().filter(p => p !== q.pair);
       pair = cand[Math.floor(Math.random() * cand.length)];
     }
@@ -715,7 +759,7 @@
   function streamSpawn(dt) {
     spawnTimer -= dt;
     const qMissing = !targets.some(t => live(t) && t.pair === q.pair);
-    const cap = (portrait ? 6 : 8) + Math.min(2, Math.floor(level / 4));   // how many words are on screen at once
+    const cap = (portrait ? 6 : 8) + dk().words + Math.min(3, Math.floor(level / 3));   // how many words are on screen at once
     const full = targets.filter(live).length >= cap;
     if (qMissing || (spawnTimer <= 0 && !full)) spawnTimer = spawnTarget() ? 0.2 : 0.1;
   }
@@ -803,30 +847,29 @@
       const quick = gameT - qStartT < 3;   // answered within 3 seconds
       const pts = (100 + (quick ? 50 : 0)) * mult() * (cur.golden ? 3 : 1);
       score += pts;
-      if (duel) time = Math.min(time + 2, MAX_TIME);
       burst(t.x, t.y, cur.golden ? ['#ffcf3f', '#ffffff', '#ffe9a0'] : ['#46e08a', '#ffffff', '#b9ffd8'], cur.golden ? 44 : 26, cur.golden ? 330 : 260);
       floater(t.x, t.y - t.b - 8, '+' + pts, cur.golden ? '#ffd76a' : '#7dffb2', cur.golden ? 34 : 28);
       if (quick) floater(t.x, t.y - t.b - 40, '⚡ מהיר!', '#9be7ff', 18);
       if (!duel && combo % 10 === 0 && lives < LIVES) {   // 10 in a row gives a heart back
         lives++; floater(W / 2, 205, '+❤️ לב חוזר!', '#ff9ab0', 26); sfx.up();
       }
-      if (duel) floater(t.x, t.y + t.b + 18, '+2 שניות', '#9be7ff', 15);
       sfx.good(combo);
       buzz(25);
       feedback(true, cur.pair);
       if (autoSpeak) speak(cur.pair[0]);
       if (cur.missed && !duel) queue.splice(Math.min(6, queue.length), 0, cur.pair);   // practise it again later
-      const nl = 1 + Math.floor(correctN / 5);
-      if (nl > level) { level = nl; refreshSpeeds(); floater(W / 2, 175, 'שלב ' + level, '#8fd0ff', 30); sfx.up(); }
+      if (combo % 5 === 0) {   // every 5 right in a row: next level, faster and more words
+        level++; refreshSpeeds(); floater(W / 2, 175, 'שלב ' + level + ' – יותר מהר! 🔥', '#8fd0ff', 28); sfx.up(); buzz([30, 40, 30]);
+      }
       advanceQuestion();
     } else {
       // wrong target: it pops, the question stays, and the right target flashes
       t.result = 'bad';
       wrongN++; combo = 0;
-      if (duel) time = Math.max(0, time - 3); else lives--;
+      if (duel) score = Math.max(0, score - 50); else lives--;   // duel: same clock for both players, a mistake costs points
       burst(t.x, t.y, ['#ff5a5a', '#ffffff', '#ffb0b0'], 20, 220);
       floater(t.x, t.y - t.b - 8, 'טעות', '#ff8a8a', 26);
-      floater(t.x, t.y + t.b + 18, duel ? '−3 שניות' : '−❤️', '#ffb0b0', 15);
+      floater(t.x, t.y + t.b + 18, duel ? '−50' : '−❤️', '#ffb0b0', 15);
       shake = 6;
       sfx.bad();
       buzz([70, 50, 70]);
@@ -1207,7 +1250,7 @@
   const cmp = (a, b) => (a.seed - b.seed) || (a.uid < b.uid ? -1 : 1);
   function deal() {   // settings and seed come from the room's creator (same result on both sides)
     const auth = (me.host && !opp.host) ? me : (opp.host && !me.host) ? opp : (cmp(me, opp) <= 0 ? me : opp);
-    return { seed: auth.seed, mode: auth.mode, sets: auth.sets };
+    return { seed: auth.seed, mode: auth.mode, sets: auth.sets, diff: auth.diff || 'normal' };
   }
 
   const dMsg = t => { $('dMsg').textContent = t || ''; };
@@ -1230,7 +1273,7 @@
     if (!rt) { dMsg('אין חיבור למשחק מקוון כרגע. נסו שוב בעוד רגע.'); return; }
     me.name = cleanName($('dName').value);
     me.code = code; me.host = host; me.ready = false; me.phase = 'lobby';
-    me.mode = mode; me.sets = selSets.slice(); me.seed = Math.floor(Math.random() * 2e9);
+    me.mode = mode; me.sets = selSets.slice(); me.diff = diff; me.seed = Math.floor(Math.random() * 2e9);
     $('dStep1').classList.add('hidden'); $('dStep2').classList.remove('hidden');
     dMsg('');
     pub(); renderLobby();
@@ -1256,7 +1299,7 @@
     if (opp) row(cleanName(opp.name), opp.ready && opp.phase === 'lobby', opp.ready && opp.phase === 'lobby' ? 'מוכן ✓' : 'מתכונן…');
     else row('חבר', false, 'ממתינים שיתחבר…');
     const auth = opp && !me.host && opp.host ? opp : me;
-    $('dSettings').textContent = 'המילה למעלה: ' + modeText(auth.mode) + ' · רשימות: ' +
+    $('dSettings').textContent = 'רמה: ' + ({ easy: 'קל', normal: 'רגיל', hard: 'קשה' }[auth.diff || 'normal']) + ' · המילה למעלה: ' + modeText(auth.mode) + ' · רשימות: ' +
       (auth.sets || []).map(id => SETS[id] ? SETS[id].name : '').filter(Boolean).join(', ') +
       (me.host ? '' : ' (נקבע על ידי יוצר החדר)');
     $('dReady').disabled = me.ready || counting;
@@ -1294,11 +1337,17 @@
     const away = !opp || (performance.now() - oppChangedAt > 8000 && opp.phase === 'play');
     if (away) { el.textContent = 'החבר התנתק באמצע המשחק'; return; }
     const nm = cleanName(opp.name), os = +opp.score || 0;
-    if (opp.phase !== 'done') { el.textContent = 'ממתינים ש' + nm + ' יסיים… (כרגע ' + os + ')'; return; }
-    if (score > os) { el.textContent = '🏆 ניצחת! ' + score + ' מול ' + os + ' של ' + nm; el.classList.add('win'); }
-    else if (score < os) { el.textContent = nm + ' ניצח/ה: ' + os + ' מול ' + score; el.classList.add('lose'); }
-    else { el.textContent = 'תיקו! ' + score + ' לשניכם'; el.classList.add('tie'); }
+    const wantsMore = opp.phase === 'lobby' && opp.ready;
+    if (!finalRes && opp.phase === 'done') {   // remember the result: the friend's score resets once they start another game
+      finalRes = score > os ? ['win', '🏆 ניצחת! ' + score + ' מול ' + os + ' של ' + nm]
+        : score < os ? ['lose', nm + ' ניצח/ה: ' + os + ' מול ' + score] : ['tie', 'תיקו! ' + score + ' לשניכם'];
+    }
+    if (!finalRes) { el.textContent = wantsMore ? nm + ' כבר מחכה לעוד משחק' : 'ממתינים ש' + nm + ' יסיים… (כרגע ' + os + ')'; return; }
+    el.textContent = finalRes[1] + (wantsMore ? ' · 🔁 ' + nm + ' רוצה עוד משחק!' : '');
+    el.classList.add(finalRes[0]);
+    el.style.whiteSpace = 'pre-line';
   }
+  let finalRes = null;
 
   function duelTick(dt) {
     pubTimer -= dt;
@@ -1310,19 +1359,20 @@
     ensureAudio();
     duel = !!d;
     gMode = d ? d.mode : mode;
+    gDiff = d ? (d.diff || 'normal') : diff;
     gSets = d ? d.sets.slice() : selSets.slice();
     if (!duel) { me.phase = 'idle'; }
     loadBest();
     $('sBest').classList.toggle('hidden', duel);
     reset(duel ? d.seed : null);
-    if (duel) { me.phase = 'play'; me.ready = false; pubTimer = 0; pub(); }
+    if (duel) { me.phase = 'play'; me.ready = false; pubTimer = 0; pub(); finalRes = null; }
     state = 'play';
     ['menu', 'over', 'duel', 'paused'].forEach(id => $(id).classList.add('hidden'));
     $('pause').classList.toggle('off', duel);   // a duel runs on a shared clock, so it can't be paused
     markAway();
     phoneFullscreen();
     renderOppHud();
-    $('againBtn').textContent = duel ? 'חזרה לחדר' : 'שחקו שוב';
+    $('againBtn').textContent = duel ? '🔁 עוד משחק עם אותו חבר' : 'שחקו שוב';
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   }
 
@@ -1331,7 +1381,7 @@
     if (duelOn || me.code) leaveRoom();
     duel = false; state = 'menu';
     $('pause').classList.add('off'); $('paused').classList.add('hidden');
-    gMode = mode; gSets = selSets.slice(); loadBest();
+    gMode = mode; gSets = selSets.slice(); gDiff = diff; loadBest();
     $('sBest').classList.remove('hidden');
     reset();
     renderOppHud();
@@ -1393,6 +1443,8 @@
     const hits = targets.filter(t => live(t) && inPill({ x: t.x, y: t.y, a: t.a + pad, b: t.b + pad }, p.x, p.y));
     if (!hits.length) return null;
     if (qt && hits.includes(qt) && inPill(qt, p.x, p.y)) return qt;
+    const exact = hits.filter(t => inPill(t, p.x, p.y));
+    if (exact.length) return exact.sort((u, v) => Math.hypot(u.x - p.x, u.y - p.y) - Math.hypot(v.x - p.x, v.y - p.y))[0];
     return hits.sort((u, v) => Math.hypot(u.x - p.x, u.y - p.y) - Math.hypot(v.x - p.x, v.y - p.y))[0];
   }
   canvas.addEventListener('pointerdown', e => {
@@ -1420,9 +1472,11 @@
   $('startBtn').addEventListener('click', () => startGame(null));
   $('againBtn').addEventListener('click', () => {
     if (duel) {   // back to the room lobby
-      duel = false; state = 'lobby'; me.phase = 'lobby'; me.ready = false; me.seed = Math.floor(Math.random() * 2e9);
-      gMode = mode; gSets = selSets.slice(); $('sBest').classList.remove('hidden'); reset(); renderOppHud();
-      $('over').classList.add('hidden'); $('duel').classList.remove('hidden'); dMsg(''); pub(); renderLobby();
+      duel = false; state = 'lobby'; me.phase = 'lobby'; me.ready = true; me.seed = Math.floor(Math.random() * 2e9);
+      gMode = mode; gSets = selSets.slice(); gDiff = diff; $('sBest').classList.remove('hidden'); reset(); renderOppHud();
+      $('over').classList.add('hidden'); $('duel').classList.remove('hidden');
+      dMsg(opp ? 'ממתינים ש' + cleanName(opp.name) + ' ילחץ "עוד משחק"…' : 'ממתינים לחבר…');
+      pub(); renderLobby(); tryStart();
     } else startGame(null);
   });
   $('menuBtn').addEventListener('click', showMenu);
@@ -1524,6 +1578,7 @@
   // menu options
   function markOpts() {
     document.querySelectorAll('#modes .opt').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+    document.querySelectorAll('#diffs .opt').forEach(b => b.classList.toggle('on', b.dataset.diff === diff));
     document.querySelectorAll('#sets .opt').forEach(b => b.classList.toggle('on', selSets.includes(b.dataset.set)));
     $('auto').checked = autoSpeak;
   }
@@ -1534,6 +1589,10 @@
     const s = document.createElement('small'); s.textContent = SETS[id].lines.length + ' מילים'; b.append(s);
     $('sets').append(b);
   }
+  $('diffs').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    diff = b.dataset.diff; save('kaliya-diff', diff); gDiff = diff; markOpts(); loadBest(); reset();
+  });
   $('modes').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     mode = b.dataset.mode; save('kaliya-eng-mode', mode); gMode = mode; markOpts(); loadBest();
@@ -1562,7 +1621,23 @@
   initRoom();
   openInvite();
   initInstall();
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  // offline app + automatic updates: look for a new version on every launch / return to the app,
+  // and when one is installed, reload once (only while not in the middle of a game)
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    const hadSW = !!navigator.serviceWorker.controller;
+    let reloaded = false, wantReload = false;
+    const doReload = () => { if (reloaded) return; reloaded = true; location.reload(); };
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadSW) return;   // first install: nothing to refresh
+      if (state === 'play' || state === 'paused' || state === 'lobby' || duelOn) wantReload = true; else doReload();
+    });
+    setInterval(() => { if (wantReload && state === 'menu' && !duelOn) doReload(); }, 1000);
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+      const check = () => { try { reg.update(); } catch (e) {} };
+      check();
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+    }).catch(() => {});
+  }
 })();
 </script>
 </body>
