@@ -145,6 +145,12 @@
   #missed .chips span{background:rgba(255,90,90,.12);border:1px solid rgba(255,90,90,.4);border-radius:.7em;padding:.15em .65em;font-size:.9em}
   #missed .chips bdi{font-weight:900;color:#fff}
   .kbd{font-size:.8em;opacity:.8}
+  #gunList{display:grid;gap:.45em}
+  #gunList .opt{display:flex;align-items:center;gap:.7em;text-align:right;flex:none}
+  #gunList .sw{flex:none;width:2.6em;height:2.6em;border-radius:.7em;border:2px solid}
+  #gunList .opt.locked{opacity:.55;cursor:default}
+  #gunList .opt b{display:block}
+  .note{font-size:.8em}
   #ver{font-size:.7em;opacity:.5;margin:.6em 0 0}
 
   .code{font-size:3em;font-weight:900;letter-spacing:.2em;color:var(--gold);direction:ltr;margin:.1em 0;
@@ -217,10 +223,11 @@
         <button class="go" id="startBtn">שחקו לבד</button>
         <button class="go alt" id="duelBtn">⚔ מול חבר</button>
       </div>
+      <button class="ghost" id="gunBtn">🔫 האקדחים שלי</button>
       <button class="ghost hidden" id="installBtn">⬇ התקנה כאפליקציה</button>
       <button class="ghost hidden" id="pwaBtn">📲 הוספה למסך הבית</button>
       <div id="iosHelp" class="hidden">באייפון: לחצו על כפתור השיתוף <b>⬆︎</b> בתחתית ספארי, ואז על <b>"הוספה למסך הבית"</b>. המשחק יופיע עם אייקון, כמו אפליקציה.</div>
-      <p id="ver">גרסה 5</p>
+      <p id="ver">גרסה 6</p>
       <p class="kbd">עכבר / מגע: כוונו ולחצו לירי &nbsp;·&nbsp; מקלדת: ← → לכיוון, רווח לירי</p>
     </div>
   </div>
@@ -250,6 +257,17 @@
       </div>
       <div id="dMsg"></div>
       <button class="ghost" id="dBack">חזרה לתפריט</button>
+    </div>
+  </div>
+
+  <!-- guns -->
+  <div id="guns" class="screen hidden">
+    <div class="card">
+      <h1>האקדחים שלי</h1>
+      <p id="gunTop"></p>
+      <div id="gunList"></div>
+      <p class="note">אקדחים נפתחים לפי השיא שלך במשחק לבד. בדו־קרב הם משנים רק את המראה.</p>
+      <button class="go" id="gunBack">חזרה לתפריט</button>
     </div>
   </div>
 
@@ -508,6 +526,31 @@
     if (muted) { try { ttsNs && ttsNs.stop(); window.speechSynthesis.cancel(); } catch (err) {} }
   });
 
+  // ---------- guns: unlocked by the best solo score. Perks count only in solo play, so duels stay fair ----------
+  const GUNS = [
+    { id: 'basic', name: 'אקדח רגיל', need: 0, desc: 'האקדח ההתחלתי', speed: 1150, cool: 0.2, bonus: 1, hearts: 0,
+      metal: ['#4b5a8f', '#a9b8ee', '#3a4778'], base: '#26316a', glow: '#4da3ff', bullet: '#fff6c9' },
+    { id: 'neon', name: 'אקדח ניאון', need: 3000, desc: 'יורה מהר יותר', speed: 1550, cool: 0.12, bonus: 1, hearts: 0,
+      metal: ['#0f7a5a', '#6dffc8', '#0a5c44'], base: '#103c36', glow: '#3dffb0', bullet: '#b6ffe4' },
+    { id: 'gold', name: 'אקדח הזהב', need: 8000, desc: 'יורה מהר ו-15% יותר נקודות', speed: 1500, cool: 0.14, bonus: 1.15, hearts: 0,
+      metal: ['#a9760c', '#ffe88a', '#8a5d05'], base: '#4a370d', glow: '#ffcf3f', bullet: '#ffe88a' },
+    { id: 'laser', name: 'תותח לייזר', need: 15000, desc: 'קרן בזק ו-25% יותר נקודות', speed: 2500, cool: 0.13, bonus: 1.25, hearts: 0,
+      metal: ['#7a1f9e', '#f3a6ff', '#56106f'], base: '#321047', glow: '#e25bff', bullet: '#ffd2ff' },
+    { id: 'dragon', name: 'תותח הדרקון', need: 30000, desc: 'כדורי אש, 40% יותר נקודות ולב נוסף', speed: 1800, cool: 0.12, bonus: 1.4, hearts: 1,
+      metal: ['#8e1b0e', '#ff9a4a', '#6a0f07'], base: '#451008', glow: '#ff5a1f', bullet: '#ffb347' },
+  ];
+  let topScore = 0, gunId = 'basic';
+  try {
+    topScore = +localStorage.getItem('kaliya-top') || 0;
+    for (let i = 0; i < localStorage.length; i++) {   // records from before the guns existed count too
+      const k = localStorage.key(i); if (k && k.startsWith('kaliya-eng2-best-')) topScore = Math.max(topScore, +localStorage.getItem(k) || 0);
+    }
+    const g0 = localStorage.getItem('kaliya-gun'); if (GUNS.some(g => g.id === g0 && g.need <= topScore)) gunId = g0;
+  } catch (e) {}
+  const gun = () => GUNS.find(g => g.id === gunId) || GUNS[0];
+  const perks = () => duel ? GUNS[0] : gun();
+  const maxLives = () => LIVES + perks().hearts;
+
   // ---------- game state ----------
   let state = 'menu';   // menu | lobby | play | over
   let lives = LIVES, score, time, combo, bestCombo, correctN, wrongN, level;
@@ -528,7 +571,7 @@
   function updateHud() {
     $('vScore').textContent = score;
     if (duel) $('vTime').textContent = Math.max(0, Math.ceil(time));
-    else $('vTime').textContent = '❤️'.repeat(Math.max(0, lives)) + '🖤'.repeat(Math.max(0, LIVES - lives));
+    else $('vTime').textContent = '❤️'.repeat(Math.max(0, lives)) + '🖤'.repeat(Math.max(0, maxLives() - lives));
     $('sTimeLbl').textContent = duel ? 'זמן' : 'חיים';
     $('vCombo').textContent = '×' + (combo > 0 ? mult() : 1);
     $('vLevel').textContent = level;
@@ -766,7 +809,7 @@
 
   function reset(seed) {
     gameT = 0; qStartT = 0;
-    score = 0; lives = LIVES; time = GAME_TIME; combo = 0; bestCombo = 0; correctN = 0; wrongN = 0; level = 1;
+    score = 0; lives = maxLives(); time = GAME_TIME; combo = 0; bestCombo = 0; correctN = 0; wrongN = 0; level = 1;
     bullets = []; targets = []; particles = []; floaters = []; queue = []; mistakes = []; q = null; nextQ = null; recentQ = []; laneRand = [];
     aim = 0; recoil = 0; cooldown = 0; spawnTimer = 0; shake = 0; expTimer = 0; swapLock = 0;
     qrng = seed != null ? mulberry32(seed) : Math.random;
@@ -786,8 +829,9 @@
   function fire(lock) {
     if (state !== 'play' || cooldown > 0) return;
     const m = muzzle();
-    bullets.push({ x: m.x, y: m.y, px: m.x, py: m.y, vx: Math.sin(aim) * BULLET_SPEED, vy: -Math.cos(aim) * BULLET_SPEED, lock: lock || null });
-    cooldown = COOLDOWN; recoil = 14;
+    const sp = perks().speed;
+    bullets.push({ x: m.x, y: m.y, px: m.x, py: m.y, vx: Math.sin(aim) * sp, vy: -Math.cos(aim) * sp, sp, lock: lock || null });
+    cooldown = perks().cool; recoil = 14;
     for (let i = 0; i < 6; i++) {
       const a = aim + (Math.random() - 0.5) * 0.9, s = 80 + Math.random() * 200;
       particles.push({ x: m.x, y: m.y, vx: Math.sin(a) * s, vy: -Math.cos(a) * s, life: 0.25, max: 0.25, c: '#ffd36b', s: 2.5 });
@@ -830,7 +874,8 @@
     const el = $('fb');
     el.className = (ok ? 'ok' : 'bad') + ' show';
     el.innerHTML = '';
-    el.append(ok ? '✓ ' : '✗ ');
+    if (!ok) { el.append('✗ לא נכון, נסו שוב'); clearTimeout(fbTimer); fbTimer = setTimeout(() => el.classList.remove('show'), 1600); return; }   // don't give the answer away
+    el.append('✓ ');
     const en = document.createElement('span'); en.dir = 'ltr'; en.textContent = pair[0];
     const he = document.createElement('span'); he.textContent = pair[1];
     el.append(en, ' = ', he);
@@ -845,12 +890,12 @@
       t.result = 'ok';
       combo++; bestCombo = Math.max(bestCombo, combo); correctN++;
       const quick = gameT - qStartT < 3;   // answered within 3 seconds
-      const pts = (100 + (quick ? 50 : 0)) * mult() * (cur.golden ? 3 : 1);
+      const pts = Math.round((100 + (quick ? 50 : 0)) * mult() * (cur.golden ? 3 : 1) * perks().bonus);
       score += pts;
       burst(t.x, t.y, cur.golden ? ['#ffcf3f', '#ffffff', '#ffe9a0'] : ['#46e08a', '#ffffff', '#b9ffd8'], cur.golden ? 44 : 26, cur.golden ? 330 : 260);
       floater(t.x, t.y - t.b - 8, '+' + pts, cur.golden ? '#ffd76a' : '#7dffb2', cur.golden ? 34 : 28);
       if (quick) floater(t.x, t.y - t.b - 40, '⚡ מהיר!', '#9be7ff', 18);
-      if (!duel && combo % 10 === 0 && lives < LIVES) {   // 10 in a row gives a heart back
+      if (!duel && combo % 10 === 0 && lives < maxLives()) {   // 10 in a row gives a heart back
         lives++; floater(W / 2, 205, '+❤️ לב חוזר!', '#ff9ab0', 26); sfx.up();
       }
       sfx.good(combo);
@@ -875,9 +920,7 @@
       buzz([70, 50, 70]);
       if (cur) {
         feedback(false, cur.pair);
-        if (autoSpeak) speak(cur.pair[0]);
         cur.missed = true;
-        const qt = qTarget(); if (qt) qt.flash = 1.2;
         if (!mistakes.includes(cur.pair)) mistakes.push(cur.pair);
       }
     }
@@ -923,9 +966,9 @@
         const t = b.lock;
         if (!live(t)) { b.dead = true; continue; }
         const dx = t.x - b.x, dy = t.y - b.y, d = Math.hypot(dx, dy) || 1;
-        b.vx = dx / d * BULLET_SPEED; b.vy = dy / d * BULLET_SPEED;
+        b.vx = dx / d * b.sp; b.vy = dy / d * b.sp;
         b.px = b.x; b.py = b.y;
-        const step = BULLET_SPEED * dt;
+        const step = b.sp * dt;
         if (step >= d || inPill(t, b.x, b.y)) { b.x = t.x; b.y = t.y; onHit(t); b.dead = true; continue; }
         b.x += b.vx * dt; b.y += b.vy * dt;
         if (hitTest(t, b.px, b.py, b.x, b.y)) { onHit(t); b.dead = true; }
@@ -1009,17 +1052,37 @@
     ctx.translate(GX, GY);
     ctx.rotate(aim);
     const len = BARREL - recoil;
-    const g = ctx.createLinearGradient(-11, 0, 11, 0);
-    g.addColorStop(0, '#4b5a8f'); g.addColorStop(0.5, '#a9b8ee'); g.addColorStop(1, '#3a4778');
+    const G = gun();
+    const g = ctx.createLinearGradient(-13, 0, 13, 0);
+    g.addColorStop(0, G.metal[0]); g.addColorStop(0.5, G.metal[1]); g.addColorStop(1, G.metal[2]);
     ctx.fillStyle = g;
-    ctx.fillRect(-10, -len, 20, len);
-    ctx.fillStyle = '#d7e0ff'; ctx.fillRect(-12, -len - 6, 24, 9);
-    ctx.fillStyle = '#1b2447'; ctx.fillRect(-5, -len - 6, 10, 3);
+    if (G.id === 'neon') {          // twin barrels
+      ctx.fillRect(-13, -len, 10, len); ctx.fillRect(3, -len, 10, len);
+      ctx.fillStyle = G.glow; ctx.fillRect(-13, -len - 5, 10, 6); ctx.fillRect(3, -len - 5, 10, 6);
+    } else if (G.id === 'gold') {   // flared gold muzzle
+      ctx.fillRect(-10, -len, 20, len);
+      ctx.beginPath(); ctx.moveTo(-10, -len + 4); ctx.lineTo(-17, -len - 10); ctx.lineTo(17, -len - 10); ctx.lineTo(10, -len + 4); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fff6c9'; ctx.fillRect(-12, -len * 0.55, 24, 4);
+    } else if (G.id === 'laser') {  // slim emitter with glowing rings
+      ctx.fillRect(-7, -len - 6, 14, len + 6);
+      ctx.fillStyle = G.glow; ctx.shadowColor = G.glow; ctx.shadowBlur = 12;
+      for (const k of [0.45, 0.7, 0.95]) ctx.fillRect(-13, -len * k, 26, 4);
+      ctx.beginPath(); ctx.arc(0, -len - 9, 6, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+    } else if (G.id === 'dragon') { // horned cannon
+      ctx.fillRect(-13, -len, 26, len);
+      ctx.fillStyle = G.metal[1];
+      for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(d * 12, -len + 16); ctx.lineTo(d * 28, -len - 14); ctx.lineTo(d * 13, -len - 2); ctx.closePath(); ctx.fill(); }
+      ctx.fillStyle = G.glow; ctx.shadowColor = G.glow; ctx.shadowBlur = 16; ctx.fillRect(-11, -len - 7, 22, 9); ctx.shadowBlur = 0;
+    } else {
+      ctx.fillRect(-10, -len, 20, len);
+      ctx.fillStyle = '#d7e0ff'; ctx.fillRect(-12, -len - 6, 24, 9);
+      ctx.fillStyle = '#1b2447'; ctx.fillRect(-5, -len - 6, 10, 3);
+    }
     ctx.restore();
-    ctx.fillStyle = '#26316a';
+    ctx.fillStyle = G.base;
     ctx.beginPath(); ctx.arc(GX, GY, 36, Math.PI, 0); ctx.lineTo(GX + 62, GY + 42); ctx.lineTo(GX - 62, GY + 42); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(160,185,255,.5)'; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = '#4da3ff'; ctx.beginPath(); ctx.arc(GX, GY, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = G.glow; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = G.glow; ctx.beginPath(); ctx.arc(GX, GY, 10, 0, Math.PI * 2); ctx.fill();
   }
 
   function render() {
@@ -1052,11 +1115,13 @@
     for (const t of targets) if (t !== qt) drawTarget(t);
     if (qt) drawTarget(qt);
 
+    const G = gun();
     for (const b of bullets) {
-      ctx.strokeStyle = 'rgba(255,220,120,.6)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(b.x - b.vx * 0.03, b.y - b.vy * 0.03); ctx.lineTo(b.x, b.y); ctx.stroke();
-      ctx.fillStyle = '#fff6c9'; ctx.shadowColor = '#ffcf3f'; ctx.shadowBlur = 10;
-      ctx.beginPath(); ctx.arc(b.x, b.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+      const tail = G.id === 'laser' ? 0.07 : G.id === 'dragon' ? 0.045 : 0.03;
+      ctx.strokeStyle = G.glow; ctx.globalAlpha = 0.65; ctx.lineWidth = G.id === 'laser' ? 6 : G.id === 'dragon' ? 8 : 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(b.x - b.vx * tail, b.y - b.vy * tail); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.fillStyle = G.bullet; ctx.shadowColor = G.glow; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.arc(b.x, b.y, G.id === 'dragon' ? 7 : 4, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
     }
 
     drawGun();
@@ -1385,7 +1450,7 @@
     $('sBest').classList.remove('hidden');
     reset();
     renderOppHud();
-    ['over', 'duel'].forEach(id => $(id).classList.add('hidden'));
+    ['over', 'duel', 'guns'].forEach(id => $(id).classList.add('hidden'));
     $('menu').classList.remove('hidden');
     $('startBtn').focus({ preventScroll: true });
   }
@@ -1400,12 +1465,18 @@
     const acc = total ? Math.round(correctN / total * 100) : 0;
     const record = !duel && score > best;
     if (record) { best = score; save(bestKey(), String(best)); }
+    let unlocked = [];
+    if (!duel && score > topScore) {
+      unlocked = GUNS.filter(g => g.need > topScore && g.need <= score);
+      topScore = score; save('kaliya-top', String(topScore));
+    }
     $('fScore').textContent = score;
     $('fOk').textContent = correctN;
     $('fAcc').textContent = acc + '%';
     $('fCombo').textContent = bestCombo;
     $('fLevel').textContent = level;
     $('record').textContent = duel ? '' : (record && score > 0 ? '🏆 שיא חדש!' : (best ? 'השיא שלך: ' + best : ''));
+    if (unlocked.length) $('record').textContent = '🎉 נפתח אקדח חדש: ' + unlocked.map(g => g.name).join(', ') + '! בחרו אותו ב"האקדחים שלי"';
     const box = $('missed');
     box.innerHTML = '';
     if (mistakes.length) {
@@ -1480,6 +1551,33 @@
     } else startGame(null);
   });
   $('menuBtn').addEventListener('click', showMenu);
+
+  function renderGuns() {
+    $('gunTop').textContent = 'השיא שלך: ' + topScore;
+    const box = $('gunList'); box.innerHTML = '';
+    for (const g of GUNS) {
+      const open = g.need <= topScore;
+      const btn = document.createElement('button');
+      btn.className = 'opt' + (g.id === gunId ? ' on' : '') + (open ? '' : ' locked'); btn.dataset.gun = g.id;
+      const sw = document.createElement('span'); sw.className = 'sw';
+      sw.style.background = 'linear-gradient(90deg,' + g.metal.join(',') + ')'; sw.style.borderColor = g.glow;
+      const txt = document.createElement('span');
+      const n = document.createElement('b'); n.textContent = g.name + (g.id === gunId ? ' ✓' : '');
+      const d = document.createElement('small'); d.textContent = open ? g.desc : '🔒 נפתח בשיא ' + g.need + ' · ' + g.desc;
+      txt.append(n, d); btn.append(sw, txt); box.append(btn);
+    }
+  }
+  $('gunBtn').addEventListener('click', () => {
+    state = 'guns'; markAway(); renderGuns();
+    $('menu').classList.add('hidden'); $('guns').classList.remove('hidden');
+  });
+  $('gunList').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const g = GUNS.find(x => x.id === b.dataset.gun);
+    if (!g || g.need > topScore) return;
+    gunId = g.id; save('kaliya-gun', gunId); renderGuns();
+  });
+  $('gunBack').addEventListener('click', showMenu);
 
   // pause (solo only): button, Esc/P, and automatically when the phone leaves the game
   function pauseGame() {
