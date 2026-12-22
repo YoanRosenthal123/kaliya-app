@@ -30,17 +30,6 @@ summary{font-weight:700}
 <body>
 <header><h1>🥾 סיירות 64</h1><div>כל מה שצריך לטיול הבא</div></header>
 <main>
-<section class="card"><h2>הטיול הבא</h2><div id="trip"></div></section>
-<section class="card" id="msgCard" hidden><h2>📣 הודעה מהמדריך</h2><div id="msg" class="msg"></div></section>
-<section class="card" id="wxCard" hidden><h2>🌤️ מזג אוויר</h2><div id="wx"></div></section>
-<section class="card"><h2>🎒 הציוד שלי</h2><div id="progress" class="muted"></div><div id="gear"></div>
-<button class="alt" id="reset">ניקוי הסימונים</button></section>
-<section class="card"><h2>🚑 חירום</h2><div class="calls">
-<a class="btn" href="tel:101">מד״א 101</a><a class="btn" href="tel:100">משטרה 100</a><a class="btn" href="tel:102">כבאות 102</a></div>
-<p class="muted">קודם כל מודיעים למדריך.</p></section>
-<details class="card"><summary>📥 קיבלתי קישור לטיול</summary>
-<label for="paste">הדביקו כאן את הקישור או את כל ההודעה</label><input id="paste" dir="ltr">
-<button id="load">טעינת הטיול</button></details>
 <details class="card"><summary>✏️ למדריך: יצירת טיול ושליחה לחוג</summary>
 <form id="form">
 <label for="name">שם הטיול / מקום</label><input id="name" required maxlength="80">
@@ -49,10 +38,22 @@ summary{font-weight:700}
 <label for="where">נקודת מפגש</label><input id="where" required maxlength="120">
 <label for="back">שעת חזרה משוערת</label><input id="back" type="time">
 <label for="area">אזור (לתחזית)</label><select id="area"></select>
-<label for="gearIn">ציוד (פריט בכל שורה)</label><textarea id="gearIn" rows="7"></textarea>
+<label>מה צריך להביא? סמנו</label><div id="pick"></div>
+<label for="gearIn">עוד דברים (פריט בכל שורה)</label><textarea id="gearIn" rows="3"></textarea>
 <label for="note">הודעה לחניכים</label><textarea id="note" rows="3" maxlength="500"></textarea>
 <button>שמירה ושליחה לחוג</button>
 </form><p id="status" class="muted" role="status"></p></details>
+<details class="card"><summary>📥 קיבלתי קישור לטיול</summary>
+<label for="paste">הדביקו כאן את הקישור או את כל ההודעה</label><input id="paste" dir="ltr">
+<button id="load">טעינת הטיול</button></details>
+<section class="card"><h2>הטיול הבא</h2><div id="trip"></div></section>
+<section class="card" id="msgCard" hidden><h2>📣 הודעה מהמדריך</h2><div id="msg" class="msg"></div></section>
+<section class="card" id="wxCard" hidden><h2>🌤️ מזג אוויר</h2><div id="wx"></div></section>
+<section class="card"><h2>🎒 מה המדריך ביקש להביא</h2><div id="progress" class="muted"></div><div id="gear"></div>
+<button class="alt" id="reset" hidden>ניקוי הסימונים</button></section>
+<section class="card"><h2>🚑 חירום</h2><div class="calls">
+<a class="btn" href="tel:101">מד״א 101</a><a class="btn" href="tel:100">משטרה 100</a><a class="btn" href="tel:102">כבאות 102</a></div>
+<p class="muted">קודם כל מודיעים למדריך.</p></section>
 <p class="muted">האפליקציה נשמרת בטלפון ועובדת גם בלי קליטה (התחזית דורשת אינטרנט). אם משהו משתנה, המדריך שולח קישור חדש.</p>
 </main>
 <script>
@@ -94,13 +95,14 @@ function render(){
     }
   }
   $("msgCard").hidden=!trip?.note;$("msg").textContent=trip?.note||"";
-  const items=trip?.gear.length?trip.gear:GEAR,list=$("gear");list.replaceChildren();
+  const items=trip?.gear||[],list=$("gear");list.replaceChildren();
   for(const g of items){
     const l=el("label",null,"check"),c=el("input");c.type="checkbox";c.checked=done.includes(g);
     c.onchange=()=>{done=c.checked?[...done,g]:done.filter(x=>x!==g);write("s64-done",done);count(items)};
     l.append(c,el("span",g));list.append(l);
   }
-  count(items);
+  $("reset").hidden=!items.length;
+  if(items.length)count(items);else $("progress").textContent="הרשימה תופיע כשהמדריך ישלח טיול עם ציוד.";
 }
 function count(items){const n=items.filter(g=>done.includes(g)).length;$("progress").textContent=n===items.length?"✅ התיק מוכן!":`ארזתם ${n} מתוך ${items.length}`}
 let wxRun=0;
@@ -121,14 +123,15 @@ async function weather(){
 }
 for(const a in AREAS)$("area").append(el("option",a));
 function fill(){
-  const t=trip||{area:"מרכז",gear:GEAR};
+  const t=trip||{area:"מרכז",gear:[]};
   for(const k of["name","date","meet","where","back","area","note"])$(k).value=t[k]||"";
-  $("gearIn").value=(t.gear.length?t.gear:GEAR).join("\n");
+  $("pick").replaceChildren(...GEAR.map(g=>{const l=el("label",null,"check"),c=el("input");c.type="checkbox";c.value=g;c.checked=t.gear.includes(g);l.append(c,el("span",g));return l}));
+  $("gearIn").value=t.gear.filter(g=>!GEAR.includes(g)).join("\n");
 }
 $("form").onsubmit=async e=>{
   e.preventDefault();
   const t={};for(const k of["name","date","meet","where","back","area","note"])t[k]=$(k).value.trim();
-  t.gear=$("gearIn").value.split("\n");
+  t.gear=[...new Set([...[...document.querySelectorAll("#pick input:checked")].map(c=>c.value),...$("gearIn").value.split("\n").map(g=>g.trim())])];
   const c=clean(t);if(!c)return;setTrip(c);
   const url=location.origin+location.pathname+"#t="+encode(c);
   const text=`🥾 טיול חוג 64: ${c.name}, ${niceDate(c.date)} בשעה ${c.meet}\n${url}`;
