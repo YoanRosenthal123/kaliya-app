@@ -31,6 +31,10 @@ summary{font-weight:700}
 <header><h1>🥾 סיירות 64</h1><div>כל מה שצריך לטיול הבא</div></header>
 <main>
 <details class="card"><summary>✏️ למדריך: יצירת טיול ושליחה לחוג</summary>
+<form id="login" hidden>
+<label for="email">אימייל של המדריך</label><input id="email" type="email" dir="ltr" autocomplete="username" required>
+<label for="pass">סיסמה</label><input id="pass" type="password" dir="ltr" autocomplete="current-password" required>
+<button>כניסה</button></form>
 <form id="form">
 <label for="name">שם הטיול / מקום</label><input id="name" required maxlength="80">
 <label for="date">תאריך</label><input id="date" type="date" required>
@@ -41,9 +45,9 @@ summary{font-weight:700}
 <label>מה צריך להביא? סמנו</label><div id="pick"></div>
 <label for="gearIn">עוד דברים (פריט בכל שורה)</label><textarea id="gearIn" rows="3"></textarea>
 <label for="note">הודעה לחניכים</label><textarea id="note" rows="3" maxlength="500"></textarea>
-<button>שמירה ושליחה לחוג</button>
+<button id="send">שמירה ושליחה לחוג</button>
 </form><p id="status" class="muted" role="status"></p></details>
-<details class="card"><summary>📥 קיבלתי קישור לטיול</summary>
+<details class="card" id="pasteCard"><summary>📥 קיבלתי קישור לטיול</summary>
 <label for="paste">הדביקו כאן את הקישור או את כל ההודעה</label><input id="paste" dir="ltr">
 <button id="load">טעינת הטיול</button></details>
 <section class="card"><h2>הטיול הבא</h2><div id="trip"></div></section>
@@ -54,10 +58,15 @@ summary{font-weight:700}
 <section class="card"><h2>🚑 חירום</h2><div class="calls">
 <a class="btn" href="tel:101">מד״א 101</a><a class="btn" href="tel:100">משטרה 100</a><a class="btn" href="tel:102">כבאות 102</a></div>
 <p class="muted">קודם כל מודיעים למדריך.</p></section>
-<p class="muted">האפליקציה נשמרת בטלפון ועובדת גם בלי קליטה (התחזית דורשת אינטרנט). אם משהו משתנה, המדריך שולח קישור חדש.</p>
+<p class="muted">האפליקציה נשמרת בטלפון ועובדת גם בלי קליטה. עדכונים ותחזית מגיעים כשיש אינטרנט.</p>
 </main>
 <script>
 const $=id=>document.getElementById(id);
+// Firebase project settings (public values; only the database rules decide who can write).
+// While empty, the trip is shared by link instead.
+const FB={apiKey:"",dbUrl:""};
+const online=!!(FB.apiKey&&FB.dbUrl);
+let token="";
 const AREAS={"צפון – גליל":[32.97,35.50],"גולן":[32.99,35.75],"כרמל":[32.73,35.05],"עמק יזרעאל והגלבוע":[32.50,35.40],"מרכז":[32.08,34.90],"הרי ירושלים":[31.78,35.10],"שפלה":[31.70,34.90],"מדבר יהודה וים המלח":[31.46,35.39],"נגב":[30.85,34.78],"אילת והערבה":[29.56,34.95]};
 const GEAR=["3 ליטר מים לפחות","כובע","נעלי הליכה סגורות","אוכל לכל היום","קרם הגנה","תרופות אישיות","טלפון טעון","שכבה חמה / מעיל גשם"];
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
@@ -132,7 +141,9 @@ $("form").onsubmit=async e=>{
   e.preventDefault();
   const t={};for(const k of["name","date","meet","where","back","area","note"])t[k]=$(k).value.trim();
   t.gear=[...new Set([...[...document.querySelectorAll("#pick input:checked")].map(c=>c.value),...$("gearIn").value.split("\n").map(g=>g.trim())])];
-  const c=clean(t);if(!c)return;setTrip(c);
+  const c=clean(t);if(!c)return;
+  if(online){publish(c);return}
+  setTrip(c);
   const url=location.origin+location.pathname+"#t="+encode(c);
   const text=`🥾 טיול חוג 64: ${c.name}, ${niceDate(c.date)} בשעה ${c.meet}\n${url}`;
   try{
@@ -142,9 +153,41 @@ $("form").onsubmit=async e=>{
 };
 $("load").onclick=()=>{const t=decode($("paste").value);if(t){setTrip(t);fill();$("paste").value="";scrollTo(0,0)}else alert("לא מצאתי טיול בקישור הזה")};
 $("reset").onclick=()=>{done=[];write("s64-done",done);render()};
-function fromLink(){const t=decode(location.hash);if(t){setTrip(t);fill();history.replaceState(null,"",location.pathname)}}
+async function publish(c){
+  $("status").textContent="שולח…";
+  try{
+    const r=await fetch(`${FB.dbUrl}/trip.json?auth=${token}`,{method:"PUT",body:JSON.stringify(c)});
+    if(r.status===401||r.status===403){token="";showLogin();$("status").textContent="אין הרשאה. היכנסו שוב עם חשבון המדריך.";return}
+    if(!r.ok)throw 0;
+    setTrip(c);$("status").textContent="✅ עודכן אצל כל החוג";
+  }catch{$("status").textContent="לא נשלח. בדקו את החיבור לאינטרנט ונסו שוב."}
+}
+function showLogin(){$("login").hidden=!!token;$("form").hidden=!token}
+$("login").onsubmit=async e=>{
+  e.preventDefault();$("status").textContent="נכנס…";
+  try{
+    const r=await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FB.apiKey}`,
+      {method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:$("email").value,password:$("pass").value,returnSecureToken:true})});
+    if(!r.ok){$("status").textContent="אימייל או סיסמה שגויים";return}
+    token=(await r.json()).idToken;$("pass").value="";$("status").textContent="";await sync();fill();showLogin();
+  }catch{$("status").textContent="אין חיבור לאינטרנט"}
+};
+async function sync(){
+  try{
+    const r=await fetch(`${FB.dbUrl}/trip.json`,{cache:"no-store"});if(!r.ok)return;
+    const t=clean(await r.json());
+    if(t){if(JSON.stringify(t)!==JSON.stringify(trip))setTrip(t)}
+    else if(trip){trip=null;write("s64-trip",null);render();weather()}
+  }catch{}
+}
+function startOnline(){
+  $("pasteCard").hidden=true;$("send").textContent="אישור – עדכון לכל החוג";showLogin();sync();
+  new EventSource(`${FB.dbUrl}/trip.json`).addEventListener("put",sync);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
+}
+function fromLink(){if(online)return;const t=decode(location.hash);if(t){setTrip(t);fill();history.replaceState(null,"",location.pathname)}}
 addEventListener("hashchange",fromLink);
-render();fill();fromLink();weather();
+render();fill();fromLink();weather();if(online)startOnline();
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
 </script>
 </body>
