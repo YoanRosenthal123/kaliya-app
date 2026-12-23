@@ -48,10 +48,12 @@ summary{font-weight:700}[hidden]{display:none!important}
 <label for="where">נקודת מפגש</label><input id="where" required maxlength="120">
 <label for="back">שעת חזרה משוערת</label><input id="back" type="time">
 <label for="area">אזור (לתחזית)</label><select id="area"></select>
-<label>רשימה 1: ציוד (כל אחד אורז בבית)</label><div id="pick"></div>
-<label for="gearIn">להוסיף לרשימה</label><input id="gearIn" maxlength="60" placeholder="למשל: נייר טואלט">
-<button type="button" class="alt" id="addGear">➕ הוספה</button>
-<label for="foodIn">רשימה 2: אוכל להשתבצות (פריט בכל שורה)</label><textarea id="foodIn" rows="5" placeholder="לחם&#10;חומוס&#10;ירקות"></textarea>
+<label for="gearIn">רשימה 1: ציוד</label><div id="gearDraft"></div>
+<textarea id="gearIn" rows="2" placeholder="להוסיף נייר טואלט, שקיות זבל, פנס&#10;להוריד טלפון טעון"></textarea>
+<button type="button" class="alt" id="gearBtn">עדכון הרשימה</button><p class="muted" id="gearSay" role="status"></p>
+<label for="foodIn">רשימה 2: אוכל להשתבצות</label><div id="foodDraft"></div>
+<textarea id="foodIn" rows="2" placeholder="לחם, חומוס, ירקות"></textarea>
+<button type="button" class="alt" id="foodBtn">עדכון הרשימה</button><p class="muted" id="foodSay" role="status"></p>
 <label for="note">הודעה לחניכים</label><textarea id="note" rows="3" maxlength="500"></textarea>
 <button id="send">שמירה ושליחה לחוג</button>
 </form><p id="status" class="muted" role="status"></p></details>
@@ -147,27 +149,47 @@ async function weather(){
     if(run!==wxRun)return;write("s64-wx",w);show(w);
   }catch{if(run===wxRun&&old?.key!==key)$("wx").textContent="אין כרגע חיבור לתחזית."}
 }
-function pickItem(g,on){
-  const old=[...document.querySelectorAll("#pick input")].find(c=>c.value===g);
-  if(old){old.checked=on;return}
-  const l=el("label",null,"check"),c=el("input");c.type="checkbox";c.value=g;c.checked=on;l.append(c,el("span",g));$("pick").append(l);
+let draft={gear:[],food:[]};
+// "להוסיף א, ב" adds, "להוריד ג" removes; plain items are added.
+function editList(items,text){
+  const out=[...items],added=[],removed=[],missing=[];let remove=false;
+  const parts=text.replace(/\s+(?=(?:וגם|ו?(?:להוסיף|תוסיפו?|להוריד|תורידו?|למחוק|תמחקו?|בלי))\s)/g,",").split(/[,\n;]+/);
+  for(let p of parts){
+    p=p.trim();
+    const v=/^ו?(להוסיף|תוסיפו?|להוריד|תורידו?|למחוק|תמחקו?|בלי)(\s+|$)/.exec(p);
+    if(v){remove=!/וסיף|וסיפ/.test(v[1]);p=p.slice(v[0].length)}
+    p=p.replace(/^(?:(?:וגם|גם|את)\s+)+/,"").replace(/[.!]+$/,"").trim().slice(0,60);
+    if(!p)continue;
+    if(!remove){if(!out.includes(p)){out.push(p);added.push(p)}continue}
+    let hit=out.filter(x=>x===p);
+    if(!hit.length)hit=out.filter(x=>` ${x} `.includes(` ${p} `));
+    if(!hit.length)hit=out.filter(x=>x.split(" ")[0]===p.split(" ")[0]);
+    if(hit.length===1){out.splice(out.indexOf(hit[0]),1);removed.push(hit[0])}else missing.push(p);
+  }
+  return {out,added,removed,missing};
 }
-function addGear(){const g=$("gearIn").value.trim();if(g){pickItem(g,true);$("gearIn").value=""}}
-$("addGear").onclick=addGear;
-$("gearIn").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();addGear()}};
+function showDraft(k){
+  $(k+"Draft").replaceChildren(...draft[k].map(g=>{
+    const r=el("div",null,"row"),x=el("button","✕","alt");x.type="button";x.setAttribute("aria-label","הסרת "+g);
+    x.onclick=()=>{draft[k]=draft[k].filter(i=>i!==g);showDraft(k)};r.append(el("span",g),x);return r}));
+}
+function applyText(k){
+  const text=$(k+"In").value;if(!text.trim())return;
+  const r=editList(draft[k],text);draft[k]=r.out.slice(0,30);$(k+"In").value="";showDraft(k);
+  $(k+"Say").textContent=[["נוסף",r.added],["ירד",r.removed],["לא מצאתי להורדה",r.missing]].filter(x=>x[1].length).map(x=>`${x[0]}: ${x[1].join(", ")}`).join(" · ");
+}
+for(const k of["gear","food"])$(k+"Btn").onclick=()=>applyText(k);
 for(const a in AREAS)$("area").append(el("option",a));
 function fill(){
   const t=trip||{area:"מרכז",gear:[],food:[]};
   for(const k of["name","date","meet","where","back","area","note"])$(k).value=t[k]||"";
-  const gear=trip?trip.gear:GEAR;
-  $("pick").replaceChildren();$("gearIn").value="";
-  for(const g of new Set([...GEAR,...gear]))pickItem(g,gear.includes(g));
+  draft={gear:[...(trip?trip.gear:GEAR)],food:[...(trip?.food||[])]};
+  for(const k of["gear","food"]){$(k+"In").value="";$(k+"Say").textContent="";showDraft(k)}
 }
 $("form").onsubmit=async e=>{
   e.preventDefault();
   const t={};for(const k of["name","date","meet","where","back","area","note"])t[k]=$(k).value.trim();
-  t.food=$("foodIn").value.split("\n");
-  addGear();t.gear=[...document.querySelectorAll("#pick input:checked")].map(c=>c.value);
+  applyText("gear");applyText("food");t.gear=draft.gear;t.food=draft.food;
   const c=clean(t);if(!c)return;
   if(online){publish(c);return}
   setTrip(c);
