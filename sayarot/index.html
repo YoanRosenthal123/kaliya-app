@@ -41,6 +41,7 @@ summary{font-weight:700}[hidden]{display:none!important}
 <form id="login" hidden>
 <label for="email">אימייל של המדריך</label><input id="email" type="email" dir="ltr" autocomplete="username" required>
 <label for="pass">סיסמה</label><input id="pass" type="password" dir="ltr" autocomplete="current-password" required>
+<label class="check"><input type="checkbox" onchange="pass.type=this.checked?'text':'password'"><span>הצגת הסיסמה</span></label>
 <button>כניסה</button></form>
 <form id="form">
 <label for="name">שם הטיול / מקום</label><input id="name" required maxlength="80">
@@ -127,7 +128,7 @@ function daysLeft(d){const a=new Date(d+"T00:00"),n=new Date();n.setHours(0,0,0,
 function render(){
   const box=$("trip");box.replaceChildren();
   $("tripCard").hidden=!!trip&&daysLeft(trip.date)<0; // a trip that already happened is not shown
-  if(!trip)box.append(el("p","עדיין אין טיול. כשהמדריך ישלח קישור, פתחו אותו כאן.","muted"));
+  if(!trip)box.append(el("p",online?"עדיין אין טיול. כשהמדריך ימלא את הפרטים הם יופיעו כאן.":"עדיין אין טיול. כשהמדריך ישלח קישור, פתחו אותו כאן.","muted"));
   else{
     const n=daysLeft(trip.date);
     box.append(el("p",n>1?`עוד ${n} ימים`:n===1?"מחר!":n===0?"היום!":"","muted"));
@@ -249,7 +250,9 @@ $("login").onsubmit=async e=>{
   try{
     const r=await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FB.apiKey}`,
       {method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:$("email").value,password:$("pass").value,returnSecureToken:true})});
-    if(!r.ok){$("status").textContent="אימייל או סיסמה שגויים";return}
+    if(!r.ok){
+      const code=(await r.json().catch(()=>null))?.error?.message||r.status;
+      $("status").textContent=String(code).startsWith("TOO_MANY")?"יותר מדי ניסיונות. חכו כמה דקות ונסו שוב.":code===400||/INVALID|PASSWORD|EMAIL_NOT_FOUND/.test(code)?"אימייל או סיסמה שגויים":`הכניסה נכשלה (${code})`;return}
     token=(await r.json()).idToken;$("pass").value="";$("status").textContent="";await sync();fill();showLogin();
   }catch{$("status").textContent="אין חיבור לאינטרנט"}
 };
