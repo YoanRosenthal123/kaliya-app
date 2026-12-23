@@ -152,21 +152,22 @@ async function weather(){
 let draft={gear:[],food:[]};
 // "להוסיף א, ב" adds, "להוריד ג" removes; plain items are added.
 function editList(items,text){
-  const out=[...items],added=[],removed=[],missing=[];let remove=false;
-  const parts=text.replace(/\s+(?=(?:וגם|ו?(?:להוסיף|תוסיפו?|להוריד|תורידו?|למחוק|תמחקו?|בלי))\s)/g,",").split(/[,\n;]+/);
+  const out=[...items],added=[],removed=[],missing=[],had=[];let remove=false;
+  const parts=text.replace(/\s+(?=(?:וגם|ו?(?:להוסיף|תוסיפו?|להוריד|תורידו?|למחוק|תמחקו?|בלי))\s)/g,",")
+    .replace(/\s+ו-?(?!ו|ניל|פל|יטמין|רוד)(?=\S\S)/g,",").split(/[,\n;]+/); // "פנס וכובע" is two items
   for(let p of parts){
     p=p.trim();
     const v=/^ו?(להוסיף|תוסיפו?|להוריד|תורידו?|למחוק|תמחקו?|בלי)(\s+|$)/.exec(p);
     if(v){remove=!/וסיף|וסיפ/.test(v[1]);p=p.slice(v[0].length)}
     p=p.replace(/^(?:(?:וגם|גם|את)\s+)+/,"").replace(/[.!]+$/,"").trim().slice(0,60);
     if(!p)continue;
-    if(!remove){if(!out.includes(p)){out.push(p);added.push(p)}continue}
+    if(!remove){if(out.includes(p))had.push(p);else{out.push(p);added.push(p)}continue}
     let hit=out.filter(x=>x===p);
     if(!hit.length)hit=out.filter(x=>` ${x} `.includes(` ${p} `));
     if(!hit.length)hit=out.filter(x=>x.split(" ")[0]===p.split(" ")[0]);
     if(hit.length===1){out.splice(out.indexOf(hit[0]),1);removed.push(hit[0])}else missing.push(p);
   }
-  return {out,added,removed,missing};
+  return {out,added,removed,missing,had};
 }
 function showDraft(k){
   $(k+"Draft").replaceChildren(...draft[k].map(g=>{
@@ -176,7 +177,7 @@ function showDraft(k){
 function applyText(k){
   const text=$(k+"In").value;if(!text.trim())return;
   const r=editList(draft[k],text);draft[k]=r.out.slice(0,30);$(k+"In").value="";showDraft(k);
-  $(k+"Say").textContent=[["נוסף",r.added],["ירד",r.removed],["לא מצאתי להורדה",r.missing]].filter(x=>x[1].length).map(x=>`${x[0]}: ${x[1].join(", ")}`).join(" · ");
+  $(k+"Say").textContent=[["נוסף",r.added],["כבר ברשימה",r.had],["ירד",r.removed],["לא מצאתי להורדה",r.missing]].filter(x=>x[1].length).map(x=>`${x[0]}: ${x[1].join(", ")}`).join(" · ");
 }
 for(const k of["gear","food"])$(k+"Btn").onclick=()=>applyText(k);
 for(const a in AREAS)$("area").append(el("option",a));
