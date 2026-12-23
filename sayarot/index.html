@@ -93,8 +93,8 @@ summary{font-weight:700}[hidden]{display:none!important}
 <script>
 const $=id=>document.getElementById(id);
 // Firebase project settings (public values; only the database rules decide who can write).
-// While empty, the trip is shared by link instead.
-const FB={apiKey:"",dbUrl:""};
+// If they are emptied, the trip is shared by link instead.
+const FB={apiKey:"AIzaSyA8oj35JqcPAG3-TtbYjWOJW0G4uRIL3eI",dbUrl:"https://sayarot64-default-rtdb.europe-west1.firebasedatabase.app"};
 const online=!!(FB.apiKey&&FB.dbUrl);
 let token="";
 const AREAS={"צפון – גליל":[32.97,35.50],"גולן":[32.99,35.75],"כרמל":[32.73,35.05],"עמק יזרעאל והגלבוע":[32.50,35.40],"מרכז":[32.08,34.90],"הרי ירושלים":[31.78,35.10],"שפלה":[31.70,34.90],"מדבר יהודה וים המלח":[31.46,35.39],"נגב":[30.85,34.78],"אילת והערבה":[29.56,34.95]};
