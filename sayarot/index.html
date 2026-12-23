@@ -48,9 +48,10 @@ summary{font-weight:700}[hidden]{display:none!important}
 <label for="where">נקודת מפגש</label><input id="where" required maxlength="120">
 <label for="back">שעת חזרה משוערת</label><input id="back" type="time">
 <label for="area">אזור (לתחזית)</label><select id="area"></select>
-<label>מה צריך להביא? סמנו</label><div id="pick"></div>
-<label for="gearIn">עוד דברים (פריט בכל שורה)</label><textarea id="gearIn" rows="3"></textarea>
-<label for="foodIn">אוכל להשתבצות (פריט בכל שורה)</label><textarea id="foodIn" rows="5" placeholder="לחם&#10;חומוס&#10;ירקות"></textarea>
+<label>רשימה 1: ציוד (כל אחד אורז בבית)</label><div id="pick"></div>
+<label for="gearIn">להוסיף לרשימה</label><input id="gearIn" maxlength="60" placeholder="למשל: נייר טואלט">
+<button type="button" class="alt" id="addGear">➕ הוספה</button>
+<label for="foodIn">רשימה 2: אוכל להשתבצות (פריט בכל שורה)</label><textarea id="foodIn" rows="5" placeholder="לחם&#10;חומוס&#10;ירקות"></textarea>
 <label for="note">הודעה לחניכים</label><textarea id="note" rows="3" maxlength="500"></textarea>
 <button id="send">שמירה ושליחה לחוג</button>
 </form><p id="status" class="muted" role="status"></p></details>
@@ -60,9 +61,9 @@ summary{font-weight:700}[hidden]{display:none!important}
 <section class="card"><h2>הטיול הבא</h2><div id="trip"></div></section>
 <section class="card" id="msgCard" hidden><h2>📣 הודעה מהמדריך</h2><div id="msg" class="msg"></div></section>
 <section class="card" id="wxCard" hidden><h2>🌤️ מזג אוויר</h2><div id="wx"></div></section>
-<section class="card"><h2>🎒 מה המדריך ביקש להביא</h2><div id="progress" class="muted"></div><div id="gear"></div>
+<section class="card"><h2>🎒 רשימת ציוד</h2><div id="progress" class="muted"></div><div id="gear"></div>
 <button class="alt" id="reset" hidden>ניקוי הסימונים</button></section>
-<section class="card"><h2>🍞 מי מביא מה</h2>
+<section class="card"><h2>🍞 רשימת אוכל – מי מביא מה</h2>
 <div id="nameBox"><label for="kid">השם הפרטי שלי</label><input id="kid" maxlength="20" autocomplete="given-name"></div>
 <div id="food"></div><p id="foodStatus" class="muted" role="status"></p></section>
 <section class="card"><h2>🧭 מצפן</h2>
@@ -146,19 +147,27 @@ async function weather(){
     if(run!==wxRun)return;write("s64-wx",w);show(w);
   }catch{if(run===wxRun&&old?.key!==key)$("wx").textContent="אין כרגע חיבור לתחזית."}
 }
+function pickItem(g,on){
+  const old=[...document.querySelectorAll("#pick input")].find(c=>c.value===g);
+  if(old){old.checked=on;return}
+  const l=el("label",null,"check"),c=el("input");c.type="checkbox";c.value=g;c.checked=on;l.append(c,el("span",g));$("pick").append(l);
+}
+function addGear(){const g=$("gearIn").value.trim();if(g){pickItem(g,true);$("gearIn").value=""}}
+$("addGear").onclick=addGear;
+$("gearIn").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();addGear()}};
 for(const a in AREAS)$("area").append(el("option",a));
 function fill(){
   const t=trip||{area:"מרכז",gear:[],food:[]};
   for(const k of["name","date","meet","where","back","area","note"])$(k).value=t[k]||"";
-  $("pick").replaceChildren(...GEAR.map(g=>{const l=el("label",null,"check"),c=el("input");c.type="checkbox";c.value=g;c.checked=t.gear.includes(g);l.append(c,el("span",g));return l}));
-  $("foodIn").value=(t.food||[]).join("\n");
-  $("gearIn").value=t.gear.filter(g=>!GEAR.includes(g)).join("\n");
+  const gear=trip?trip.gear:GEAR;
+  $("pick").replaceChildren();$("gearIn").value="";
+  for(const g of new Set([...GEAR,...gear]))pickItem(g,gear.includes(g));
 }
 $("form").onsubmit=async e=>{
   e.preventDefault();
   const t={};for(const k of["name","date","meet","where","back","area","note"])t[k]=$(k).value.trim();
   t.food=$("foodIn").value.split("\n");
-  t.gear=[...new Set([...[...document.querySelectorAll("#pick input:checked")].map(c=>c.value),...$("gearIn").value.split("\n").map(g=>g.trim())])];
+  addGear();t.gear=[...document.querySelectorAll("#pick input:checked")].map(c=>c.value);
   const c=clean(t);if(!c)return;
   if(online){publish(c);return}
   setTrip(c);
