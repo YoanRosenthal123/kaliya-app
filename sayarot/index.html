@@ -22,7 +22,7 @@ input,textarea,select{width:100%;font:inherit;padding:10px;border:1px solid #bbc
 .check input{width:22px;height:22px;flex:none;accent-color:#1f5c3a}
 button,.btn{display:block;width:100%;font:inherit;font-weight:700;padding:12px;margin-top:10px;border:0;border-radius:10px;background:#1f5c3a;color:#fff;text-align:center;text-decoration:none}
 .alt{background:#e3e8dd;color:#1d2b21}
-.calls{display:flex;gap:8px}.calls a{background:#b3261e}
+.calls{display:flex;gap:8px}.calls a,.danger{background:#b3261e}
 summary{font-weight:700}[hidden]{display:none!important}
 .edit{margin-top:12px;border-top:2px solid #e3e8dd;padding-top:10px}.edit summary{color:#1f5c3a}
 #coach summary{font-size:18px;color:#1f5c3a}
@@ -58,6 +58,8 @@ summary{font-weight:700}[hidden]{display:none!important}
 <button type="button" class="alt" id="foodBtn">עדכון הרשימה</button><p class="muted" id="foodSay" role="status"></p>
 <label for="note">הודעה לחניכים</label><textarea id="note" rows="3" maxlength="500"></textarea>
 <button id="send">שמירה ושליחה לחוג</button>
+<button type="button" id="del" class="danger" hidden>🗑️ מחיקת הטיול</button>
+<button type="button" id="logout" class="alt" hidden>יציאה ממצב מדריך</button>
 </form><p id="status" class="muted" role="status"></p></details>
 <details class="card" id="pasteCard"><summary>📥 קיבלתי קישור לטיול</summary>
 <label for="paste">הדביקו כאן את הקישור או את כל ההודעה</label><input id="paste" dir="ltr">
@@ -144,7 +146,7 @@ function render(){
     l.append(c,el("span",g));list.append(l);
   }
   $("reset").hidden=!items.length;
-  renderFood();renderEditors();
+  renderFood();renderEditors();$("del").hidden=!trip;
   if(items.length)count(items);else $("progress").textContent="הרשימה תופיע כשהמדריך ישלח טיול עם ציוד.";
 }
 function count(items){const n=items.filter(g=>done.includes(g)).length;$("progress").textContent=n===items.length?"✅ התיק מוכן!":`ארזתם ${n} מתוך ${items.length}`}
@@ -328,7 +330,7 @@ async function sync(){
   }catch{}
 }
 function startOnline(){
-  $("pasteCard").hidden=true;$("send").textContent="אישור – עדכון לכל החוג";showLogin();sync();
+  $("pasteCard").hidden=true;$("send").textContent="אישור – עדכון לכל החוג";$("logout").hidden=false;showLogin();sync();
   syncClaims();
   new EventSource(`${FB.dbUrl}/trip.json`).addEventListener("put",sync);
   new EventSource(`${FB.dbUrl}/claims.json`).addEventListener("put",syncClaims);
@@ -361,6 +363,21 @@ for(const k of["gear","food"]){
   };
   $(k+"Share").onclick=()=>share(trip,k+"Msg");
 }
+$("del").onclick=async()=>{
+  if(!trip||!confirm(`למחוק את הטיול "${trip.name}"? הרשימות${online?" וההשתבצויות":""} יימחקו${online?" אצל כל החוג":" מהטלפון הזה"}.`))return;
+  if(online){
+    try{
+      for(const path of[`claims/${trip.date}`,"trip"]){
+        const r=await fetch(`${FB.dbUrl}/${path}.json?auth=${token}`,{method:"DELETE"});
+        if(r.status===401||r.status===403){token="";showLogin();$("status").textContent="אין הרשאה. היכנסו שוב.";return}
+        if(!r.ok)throw 0;
+      }
+    }catch{$("status").textContent="לא נמחק. בדקו את החיבור ונסו שוב.";return}
+  }
+  trip=null;done=[];write("s64-trip",null);write("s64-done",done);render();weather();fill();
+  $("status").textContent="הטיול נמחק";
+};
+$("logout").onclick=()=>{token="";$("status").textContent="";showLogin();$("coach").open=false;scrollTo(0,0)};
 function fromLink(){if(online)return;const t=decode(location.hash);if(t){setTrip(t);fill();history.replaceState(null,"",location.pathname)}}
 addEventListener("hashchange",fromLink);
 render();fill();fromLink();weather();if(online)startOnline();
