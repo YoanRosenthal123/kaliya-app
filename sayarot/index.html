@@ -67,8 +67,7 @@ summary{font-weight:700}[hidden]{display:none!important}
 <form id="actForm" hidden>
 <label for="actDate">תאריך הפעולה</label><input id="actDate" type="date" required>
 <label for="actTime">שעה</label><input id="actTime" type="time" required>
-<label for="actWhat">מה עושים</label><textarea id="actWhat" rows="3" maxlength="300" required></textarea>
-<label for="actWhere">איפה (מקום ועיר)</label><input id="actWhere" maxlength="120" placeholder="למשל: גן הפעמון, ירושלים">
+<label for="actWhere">איפה (מקום ועיר)</label><input id="actWhere" maxlength="120" placeholder="למשל: גן הפעמון, ירושלים" required>
 <button>הוספת פעולה</button></form>
 <p id="status" class="muted" role="status"></p>
 <button type="button" id="logout" class="alt" hidden>יציאה ממצב מדריך</button></details>
@@ -417,16 +416,17 @@ function ways(a){
   return box;
 }
 function cleanActs(o){
-  return Object.entries(o&&typeof o==="object"?o:{}).map(([id,a])=>({id:str(a?.id??id,20),date:str(a?.date,10),time:str(a?.time,5),what:str(a?.what,300),where:str(a?.where,120),lat:num(a?.lat),lon:num(a?.lon)}))
-    .filter(a=>/^\d+$/.test(a.id)&&a.date&&a.what);
+  return Object.entries(o&&typeof o==="object"?o:{}).map(([id,a])=>({id:str(a?.id??id,20),date:str(a?.date,10),time:str(a?.time,5),where:str(a?.where,120),lat:num(a?.lat),lon:num(a?.lon)}))
+    .filter(a=>/^\d+$/.test(a.id)&&a.date&&a.where);
 }
 let acts=cleanActs(read("s64-acts",[])),mode=read("s64-mode","trip")==="act"?"act":"trip";
 function renderActs(){
   const next=acts.filter(a=>daysLeft(a.date)>=0).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
-  $("acts").replaceChildren(...next.map(a=>{
-    const d=el("div",null,"act");d.append(el("b",`📅 ${niceDate(a.date)} בשעה ${a.time}`),el("div",a.what,"msg"));
-    if(a.where)d.append(el("div","📍 "+a.where,"muted"),ways(a));
-    if(token){const x=el("button","🗑️ מחיקה","alt");x.onclick=()=>{if(confirm("למחוק את הפעולה?"))saveAct(a.id,null)};d.append(x)}
+  const same=a=>[a.date,a.time,a.where].join("|");
+  const shown=next.filter((a,i)=>next.findIndex(b=>same(b)===same(a))===i);
+  $("acts").replaceChildren(...shown.map(a=>{
+    const d=el("div",null,"act");d.append(el("b",`📅 ${niceDate(a.date)} בשעה ${a.time}`),el("div","📍 "+a.where),ways(a));
+    if(token){const x=el("button","🗑️ מחיקה","alt");x.onclick=()=>{if(confirm("למחוק את הפעולה?"))(async()=>{for(const b of next.filter(b=>same(b)===same(a)))if(!await saveAct(b.id,null))break})()};d.append(x)}
     return d}));
   if(!next.length)$("acts").append(el("p","עדיין אין פעולות. כשהמדריך יוסיף הן יופיעו כאן.","muted"));
 }
@@ -441,14 +441,17 @@ async function saveAct(id,a){
 }
 $("actForm").onsubmit=async e=>{
   e.preventDefault();
-  const a={id:String(Date.now()),date:$("actDate").value,time:$("actTime").value,what:$("actWhat").value.trim(),where:$("actWhere").value.trim()};
-  if(!a.what)return;
-  if(a.where){
+  const a={id:String(Date.now()),date:$("actDate").value,time:$("actTime").value,where:$("actWhere").value.trim()};
+  const button=e.target.querySelector("button");
+  if(!a.where||button.disabled)return;
+  button.disabled=true; // looking the place up takes a moment, so a second tap must not add it twice
+  try{
     $("status").textContent="מחפש את המקום…";
     const p=await findPlace(a.where);
     if(p&&confirm(`זה המקום?\n${p.label}\n\n(לביטול אם לא: תופיע רק הדרך ב-Google Maps)`)){a.lat=p.lat;a.lon=p.lon}
   }
   if(await saveAct(a.id,a))$("actForm").reset();
+  }finally{button.disabled=false}
 };
 function setMode(m){
   mode=m;write("s64-mode",m);$("tripView").hidden=m!=="trip";$("actView").hidden=m!=="act";
