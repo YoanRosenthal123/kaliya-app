@@ -14,6 +14,9 @@ header{background:#1f5c3a;color:#fff;padding:calc(18px + env(safe-area-inset-top
 h1{margin:0;font-size:26px}h2{margin:0 0 10px;font-size:18px}
 main{max-width:520px;margin:auto;padding:12px 12px 40px}
 .card{background:#fff;border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:0 1px 4px #0002}
+.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{margin:0;background:#e3e8dd;color:#1d2b21}
+.tabs button[aria-pressed=true]{background:#1f5c3a;color:#fff}
+.act{padding:8px 0;border-bottom:1px solid #eee}.act b{display:block}
 .row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid #eee}
 .row b{text-align:left;overflow-wrap:anywhere}
 label{display:block;margin:10px 0 4px;font-weight:600}
@@ -37,7 +40,8 @@ summary{font-weight:700}[hidden]{display:none!important}
 <body>
 <header><h1>🥾 סיירות 64</h1><div>כל מה שצריך לטיול הבא</div></header>
 <main>
-<details class="card" id="coach"><summary>✏️ המדריך: לחצו כאן למילוי פרטי הטיול</summary>
+<nav class="tabs"><button id="tabTrip" type="button">🥾 מצב טיול</button><button id="tabAct" type="button">🎯 מצב פעולה</button></nav>
+<details class="card" id="coach"><summary>✏️ כניסת מדריך והוספת פרטים</summary>
 <form id="login" hidden>
 <label for="email">אימייל של המדריך</label><input id="email" type="email" dir="ltr" autocomplete="username" required>
 <label for="pass">סיסמה</label><input id="pass" type="password" dir="ltr" autocomplete="current-password" required>
@@ -59,11 +63,19 @@ summary{font-weight:700}[hidden]{display:none!important}
 <label for="note">הודעה לחניכים</label><textarea id="note" rows="3" maxlength="500"></textarea>
 <button id="send">שמירה ושליחה לחוג</button>
 <button type="button" id="del" class="danger" hidden>🗑️ מחיקת הטיול</button>
-<button type="button" id="logout" class="alt" hidden>יציאה ממצב מדריך</button>
-</form><p id="status" class="muted" role="status"></p></details>
+</form>
+<form id="actForm" hidden>
+<label for="actDate">תאריך הפעולה</label><input id="actDate" type="date" required>
+<label for="actTime">שעה</label><input id="actTime" type="time" required>
+<label for="actWhat">מה עושים</label><textarea id="actWhat" rows="3" maxlength="300" required></textarea>
+<label for="actWhere">איפה</label><input id="actWhere" maxlength="120">
+<button>הוספת פעולה</button></form>
+<p id="status" class="muted" role="status"></p>
+<button type="button" id="logout" class="alt" hidden>יציאה ממצב מדריך</button></details>
 <details class="card" id="pasteCard"><summary>📥 קיבלתי קישור לטיול</summary>
 <label for="paste">הדביקו כאן את הקישור או את כל ההודעה</label><input id="paste" dir="ltr">
 <button id="load">טעינת הטיול</button></details>
+<div id="tripView">
 <section class="card" id="tripCard"><h2>הטיול הבא</h2><div id="trip"></div></section>
 <section class="card" id="wxCard" hidden><h2>🌤️ מזג אוויר</h2><div id="wx"></div></section>
 <section class="card"><h2>🎒 רשימת ציוד</h2><div id="progress" class="muted"></div><div id="gear"></div>
@@ -88,9 +100,13 @@ summary{font-weight:700}[hidden]{display:none!important}
 <p id="compassText" class="muted">מחזיקים את הטלפון שטוח, רחוק ממתכת. לא מחליף את הוראות המדריך.</p>
 <button id="compass">הפעלת מצפן</button></section>
 <section class="card" id="msgCard" hidden><h2>📣 הודעה מהמדריך</h2><div id="msg" class="msg"></div></section>
+</div>
+<div id="actView" hidden><section class="card"><h2>🎯 הפעולות הקרובות</h2><div id="acts"></div></section></div>
 <section class="card"><h2>🚑 חירום</h2><div class="calls">
 <a class="btn" href="tel:101">מד״א 101</a><a class="btn" href="tel:100">משטרה 100</a><a class="btn" href="tel:102">כבאות 102</a></div>
 <p class="muted">קודם כל מודיעים למדריך.</p></section>
+<button id="shareApp" type="button">📲 שיתוף האפליקציה לחוג</button>
+<p class="muted" id="shareMsg" role="status"></p>
 <p class="muted">האפליקציה נשמרת בטלפון ועובדת גם בלי קליטה. עדכונים ותחזית מגיעים כשיש אינטרנט.</p>
 </main>
 <script>
@@ -240,13 +256,17 @@ $("reset").onclick=()=>{done=[];write("s64-done",done);render()};
 async function publish(c){
   $("status").textContent="שולח…";
   try{
-    const r=await fetch(`${FB.dbUrl}/trip.json?auth=${token}`,{method:"PUT",body:JSON.stringify(c)});
+    const r=await fetch(`${FB.dbUrl}/trip.json?auth=${token}`,{method:"PATCH",body:JSON.stringify(c)});
     if(r.status===401||r.status===403){token="";showLogin();$("status").textContent="אין הרשאה. היכנסו שוב עם חשבון המדריך.";return}
     if(!r.ok)throw 0;
     setTrip(c);$("status").textContent="✅ עודכן אצל כל החוג";return true;
   }catch{$("status").textContent="לא נשלח. בדקו את החיבור לאינטרנט ונסו שוב."}
 }
-function showLogin(){$("login").hidden=!!token;$("form").hidden=!token;renderFood();renderEditors()}
+function showLogin(){
+  const act=mode==="act";$("login").hidden=!!token||!online;
+  $("form").hidden=act||(online&&!token);$("actForm").hidden=!act||!token;$("logout").hidden=!token;
+  renderFood();renderEditors();renderActs();
+}
 $("login").onsubmit=async e=>{
   e.preventDefault();$("status").textContent="נכנס…";
   try{
@@ -324,15 +344,17 @@ $("compass").onclick=async()=>{
 async function sync(){
   try{
     const r=await fetch(`${FB.dbUrl}/trip.json`,{cache:"no-store"});if(!r.ok)return;
-    const t=clean(await r.json());
+    const raw=await r.json();
+    acts=cleanActs(raw?.acts);write("s64-acts",acts);renderActs();
+    const t=clean(raw);
     if(t){if(JSON.stringify(t)!==JSON.stringify(trip))setTrip(t)}
     else if(trip){trip=null;write("s64-trip",null);render();weather()}
   }catch{}
 }
 function startOnline(){
-  $("pasteCard").hidden=true;$("send").textContent="אישור – עדכון לכל החוג";$("logout").hidden=false;showLogin();sync();
+  $("pasteCard").hidden=true;$("send").textContent="אישור – עדכון לכל החוג";showLogin();sync();
   syncClaims();
-  new EventSource(`${FB.dbUrl}/trip.json`).addEventListener("put",sync);
+  const live=new EventSource(`${FB.dbUrl}/trip.json`);live.addEventListener("put",sync);live.addEventListener("patch",sync);
   new EventSource(`${FB.dbUrl}/claims.json`).addEventListener("put",syncClaims);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden){sync();syncClaims()}});
 }
@@ -367,8 +389,9 @@ $("del").onclick=async()=>{
   if(!trip||!confirm(`למחוק את הטיול "${trip.name}"? הרשימות${online?" וההשתבצויות":""} יימחקו${online?" אצל כל החוג":" מהטלפון הזה"}.`))return;
   if(online){
     try{
-      for(const path of[`claims/${trip.date}`,"trip"]){
-        const r=await fetch(`${FB.dbUrl}/${path}.json?auth=${token}`,{method:"DELETE"});
+      const empty=Object.fromEntries(Object.keys(trip).map(k=>[k,null]));
+      for(const[path,opt]of[[`claims/${trip.date}`,{method:"DELETE"}],["trip",{method:"PATCH",body:JSON.stringify(empty)}]]){
+        const r=await fetch(`${FB.dbUrl}/${path}.json?auth=${token}`,opt);
         if(r.status===401||r.status===403){token="";showLogin();$("status").textContent="אין הרשאה. היכנסו שוב.";return}
         if(!r.ok)throw 0;
       }
@@ -378,9 +401,51 @@ $("del").onclick=async()=>{
   $("status").textContent="הטיול נמחק";
 };
 $("logout").onclick=()=>{token="";$("status").textContent="";showLogin();$("coach").open=false;scrollTo(0,0)};
+// Weekly activities, kept under trip/acts so the existing database rules cover them.
+function cleanActs(o){
+  return Object.entries(o&&typeof o==="object"?o:{}).map(([id,a])=>({id:str(a?.id??id,20),date:str(a?.date,10),time:str(a?.time,5),what:str(a?.what,300),where:str(a?.where,120)}))
+    .filter(a=>/^\d+$/.test(a.id)&&a.date&&a.what);
+}
+let acts=cleanActs(read("s64-acts",[])),mode=read("s64-mode","trip")==="act"?"act":"trip";
+function renderActs(){
+  const next=acts.filter(a=>daysLeft(a.date)>=0).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+  $("acts").replaceChildren(...next.map(a=>{
+    const d=el("div",null,"act");d.append(el("b",`📅 ${niceDate(a.date)} בשעה ${a.time}`),el("div",a.what,"msg"));
+    if(a.where)d.append(el("div","📍 "+a.where,"muted"));
+    if(token){const x=el("button","🗑️ מחיקה","alt");x.onclick=()=>{if(confirm("למחוק את הפעולה?"))saveAct(a.id,null)};d.append(x)}
+    return d}));
+  if(!next.length)$("acts").append(el("p","עדיין אין פעולות. כשהמדריך יוסיף הן יופיעו כאן.","muted"));
+}
+async function saveAct(id,a){
+  $("status").textContent="שומר…";
+  try{
+    const r=await fetch(`${FB.dbUrl}/trip/acts/${id}.json?auth=${token}`,a?{method:"PUT",body:JSON.stringify(a)}:{method:"DELETE"});
+    if(r.status===401||r.status===403){token="";showLogin();$("status").textContent="אין הרשאה. היכנסו שוב.";return false}
+    if(!r.ok)throw 0;
+  }catch{$("status").textContent="לא נשמר. בדקו את החיבור ונסו שוב.";return false}
+  await sync();$("status").textContent=a?"✅ הפעולה נוספה לכל החוג":"הפעולה נמחקה";return true;
+}
+$("actForm").onsubmit=async e=>{
+  e.preventDefault();
+  const a={id:String(Date.now()),date:$("actDate").value,time:$("actTime").value,what:$("actWhat").value.trim(),where:$("actWhere").value.trim()};
+  if(a.what&&await saveAct(a.id,a))$("actForm").reset();
+};
+function setMode(m){
+  mode=m;write("s64-mode",m);$("tripView").hidden=m!=="trip";$("actView").hidden=m!=="act";
+  $("tabTrip").setAttribute("aria-pressed",m==="trip");$("tabAct").setAttribute("aria-pressed",m==="act");
+  $("status").textContent="";showLogin();
+}
+$("tabTrip").onclick=()=>setMode("trip");$("tabAct").onclick=()=>setMode("act");
+$("shareApp").onclick=async()=>{
+  const text=`🥾 האפליקציה של חוג סיירות 64:\n${location.origin+location.pathname}\nפתחו והוסיפו למסך הבית.`;
+  try{
+    if(navigator.share)await navigator.share({text});
+    else{await navigator.clipboard.writeText(text);$("shareMsg").textContent="ההודעה הועתקה. הדביקו אותה בקבוצה."}
+  }catch(err){if(err.name!=="AbortError")prompt("העתיקו את ההודעה:",text)}
+};
 function fromLink(){if(online)return;const t=decode(location.hash);if(t){setTrip(t);fill();history.replaceState(null,"",location.pathname)}}
 addEventListener("hashchange",fromLink);
-render();fill();fromLink();weather();if(online)startOnline();
+render();fill();fromLink();weather();setMode(mode);if(online)startOnline();
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
 </script>
 </body>
