@@ -16,7 +16,7 @@ main{max-width:520px;margin:auto;padding:12px 12px 40px}
 .card{background:#fff;border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:0 1px 4px #0002}
 .tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{margin:0;background:#e3e8dd;color:#1d2b21}
 .tabs button[aria-pressed=true]{background:#1f5c3a;color:#fff}
-.act{padding:8px 0;border-bottom:1px solid #eee}.act b{display:block}
+.act{padding:8px 0;border-bottom:1px solid #eee}.act b{display:block}.ways{display:flex;gap:8px}.ways a{margin-top:8px;padding:10px}
 .row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid #eee}
 .row b{text-align:left;overflow-wrap:anywhere}
 label{display:block;margin:10px 0 4px;font-weight:600}
@@ -68,7 +68,7 @@ summary{font-weight:700}[hidden]{display:none!important}
 <label for="actDate">תאריך הפעולה</label><input id="actDate" type="date" required>
 <label for="actTime">שעה</label><input id="actTime" type="time" required>
 <label for="actWhat">מה עושים</label><textarea id="actWhat" rows="3" maxlength="300" required></textarea>
-<label for="actWhere">איפה</label><input id="actWhere" maxlength="120">
+<label for="actWhere">איפה (מקום ועיר)</label><input id="actWhere" maxlength="120" placeholder="למשל: גן הפעמון, ירושלים">
 <button>הוספת פעולה</button></form>
 <p id="status" class="muted" role="status"></p>
 <button type="button" id="logout" class="alt" hidden>יציאה ממצב מדריך</button></details>
@@ -402,8 +402,22 @@ $("del").onclick=async()=>{
 };
 $("logout").onclick=()=>{token="";$("status").textContent="";showLogin();$("coach").open=false;scrollTo(0,0)};
 // Weekly activities, kept under trip/acts so the existing database rules cover them.
+const num=v=>typeof v==="number"&&isFinite(v)?v:null;
+// Moovit needs map coordinates, so the place name is looked up once, when the counselor saves.
+async function findPlace(q){
+  try{
+    const r=await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=il&accept-language=he&q=${encodeURIComponent(q)}`);
+    const[p]=await r.json();return p?{lat:+p.lat,lon:+p.lon,label:p.display_name}:null;
+  }catch{return null}
+}
+function ways(a){
+  const box=el("div",null,"ways"),link=(text,href)=>{const l=el("a",text,"btn");l.href=href;l.target="_blank";l.rel="noopener";box.append(l)};
+  link("🗺️ Google Maps",`https://www.google.com/maps/dir/?api=1&travelmode=transit&destination=${encodeURIComponent(a.where)}`);
+  if(a.lat!=null&&a.lon!=null)link("🚌 Moovit",`moovit://directions?dest_lat=${a.lat}&dest_lon=${a.lon}&dest_name=${encodeURIComponent(a.where)}&partner_id=sayarot64`);
+  return box;
+}
 function cleanActs(o){
-  return Object.entries(o&&typeof o==="object"?o:{}).map(([id,a])=>({id:str(a?.id??id,20),date:str(a?.date,10),time:str(a?.time,5),what:str(a?.what,300),where:str(a?.where,120)}))
+  return Object.entries(o&&typeof o==="object"?o:{}).map(([id,a])=>({id:str(a?.id??id,20),date:str(a?.date,10),time:str(a?.time,5),what:str(a?.what,300),where:str(a?.where,120),lat:num(a?.lat),lon:num(a?.lon)}))
     .filter(a=>/^\d+$/.test(a.id)&&a.date&&a.what);
 }
 let acts=cleanActs(read("s64-acts",[])),mode=read("s64-mode","trip")==="act"?"act":"trip";
@@ -411,7 +425,7 @@ function renderActs(){
   const next=acts.filter(a=>daysLeft(a.date)>=0).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
   $("acts").replaceChildren(...next.map(a=>{
     const d=el("div",null,"act");d.append(el("b",`📅 ${niceDate(a.date)} בשעה ${a.time}`),el("div",a.what,"msg"));
-    if(a.where)d.append(el("div","📍 "+a.where,"muted"));
+    if(a.where)d.append(el("div","📍 "+a.where,"muted"),ways(a));
     if(token){const x=el("button","🗑️ מחיקה","alt");x.onclick=()=>{if(confirm("למחוק את הפעולה?"))saveAct(a.id,null)};d.append(x)}
     return d}));
   if(!next.length)$("acts").append(el("p","עדיין אין פעולות. כשהמדריך יוסיף הן יופיעו כאן.","muted"));
@@ -428,7 +442,13 @@ async function saveAct(id,a){
 $("actForm").onsubmit=async e=>{
   e.preventDefault();
   const a={id:String(Date.now()),date:$("actDate").value,time:$("actTime").value,what:$("actWhat").value.trim(),where:$("actWhere").value.trim()};
-  if(a.what&&await saveAct(a.id,a))$("actForm").reset();
+  if(!a.what)return;
+  if(a.where){
+    $("status").textContent="מחפש את המקום…";
+    const p=await findPlace(a.where);
+    if(p&&confirm(`זה המקום?\n${p.label}\n\n(לביטול אם לא: תופיע רק הדרך ב-Google Maps)`)){a.lat=p.lat;a.lon=p.lon}
+  }
+  if(await saveAct(a.id,a))$("actForm").reset();
 };
 function setMode(m){
   mode=m;write("s64-mode",m);$("tripView").hidden=m!=="trip";$("actView").hidden=m!=="act";
