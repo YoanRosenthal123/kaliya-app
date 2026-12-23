@@ -150,17 +150,31 @@ async function weather(){
   }catch{if(run===wxRun&&old?.key!==key)$("wx").textContent="אין כרגע חיבור לתחזית."}
 }
 let draft={gear:[],food:[]};
+// Common things, so that "נייר טואלט כובע" (only a space between) is still read as two items.
+const KNOWN=new Set([...GEAR,..."נייר טואלט,שקיות זבל,שקית זבל,פנס,פנסים,כובע,מים,בקבוק מים,קרם הגנה,תרופות,טלפון,מטען,סוללה ניידת,מעיל,מעיל גשם,סוודר,פליז,גרביים,נעליים,נעלי הליכה,בגדים להחלפה,מגבת,בגד ים,משקפי שמש,שק שינה,מזרן,אוהל,סכין,אולר,חבל,משרוקית,מפה,מצפן,ערכת עזרה ראשונה,מגבונים,טישו,כוס,צלחת,סכום,כפית,מזלג,גזייה,בלון גז,פינג'אן,קפה,תה,סוכר,מלח,שמן,לחם,פיתות,לחמניות,חומוס,טחינה,שוקולד,ממרח שוקולד,ריבה,גבינה,גבינה צהובה,טונה,ירקות,פירות,עגבניות,מלפפונים,פלפל,בצל,תפוחים,בננות,תפוזים,ביצים,פסטה,רוטב עגבניות,אורז,פתיתים,תפוחי אדמה,נקניקיות,עוגיות,חטיפים,במבה,ביסלי,קרקרים,וופלים,שתייה,מיץ".split(",")]);
+// Splits only when the whole phrase is made of known things, so "כובע רחב שוליים" stays whole.
+function known(words){
+  if(!words.length)return [];
+  for(let n=words.length;n>0;n--){
+    const head=words.slice(0,n).join(" ");if(!KNOWN.has(head))continue;
+    const rest=known(words.slice(n));if(rest)return [head,...rest];
+  }
+  return null;
+}
 // "להוסיף א, ב" adds, "להוריד ג" removes; plain items are added.
 function editList(items,text){
   const out=[...items],added=[],removed=[],missing=[],had=[];let remove=false;
   const parts=text.replace(/\s+(?=(?:וגם|ו?(?:להוסיף|תוסיפו?|להוריד|תורידו?|למחוק|תמחקו?|בלי))\s)/g,",")
     .replace(/\s+ו-?(?!ו|ניל|פל|יטמין|רוד)(?=\S\S)/g,",").split(/[,\n;]+/); // "פנס וכובע" is two items
-  for(let p of parts){
+  for(let i=0;i<parts.length;i++){
+    let p=parts[i];
     p=p.trim();
     const v=/^ו?(להוסיף|תוסיפו?|להוריד|תורידו?|למחוק|תמחקו?|בלי)(\s+|$)/.exec(p);
     if(v){remove=!/וסיף|וסיפ/.test(v[1]);p=p.slice(v[0].length)}
     p=p.replace(/^(?:(?:וגם|גם|את)\s+)+/,"").replace(/[.!]+$/,"").trim().slice(0,60);
     if(!p)continue;
+    const several=known(p.split(/\s+/));
+    if(several&&several.length>1){parts.splice(i+1,0,...several);continue}
     if(!remove){if(out.includes(p))had.push(p);else{out.push(p);added.push(p)}continue}
     let hit=out.filter(x=>x===p);
     if(!hit.length)hit=out.filter(x=>` ${x} `.includes(` ${p} `));
