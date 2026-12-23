@@ -5,7 +5,7 @@
   "lang": "he",
   "dir": "rtl",
   "start_url": "./index.html",
-  "scope": "./",
+  "scope": "./index.html",
   "id": "./index.html",
   "display": "fullscreen",
   "display_override": [
