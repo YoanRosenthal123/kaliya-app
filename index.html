@@ -1770,7 +1770,7 @@
   try { const nm = localStorage.getItem('kaliya-name'); if (nm) { $('dName').value = nm; me.name = cleanName(nm); } } catch (e) {}
 
   // invite link: <game address>?room=1234 opens the game straight into that room
-  const inviteUrl = code => location.origin + location.pathname.replace(/index\.html$/, '') + '?room=' + code;
+  const inviteUrl = code => location.origin + location.pathname.replace(/(index\.html)?$/, '') + 'index.html?room=' + code;
   $('dShare').addEventListener('click', async () => {
     const url = inviteUrl(me.code), text = 'בוא לדו־קרב באנגלית ב"קליע למטרה"! קוד החדר: ' + me.code;
     const done = m => { $('dShareMsg').textContent = m; };
