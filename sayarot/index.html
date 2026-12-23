@@ -446,6 +446,7 @@ $("actForm").onsubmit=async e=>{
   if(!a.where||button.disabled)return;
   button.disabled=true; // looking the place up takes a moment, so a second tap must not add it twice
   try{
+  if(a.where){
     $("status").textContent="מחפש את המקום…";
     const p=await findPlace(a.where);
     if(p&&confirm(`זה המקום?\n${p.label}\n\n(לביטול אם לא: תופיע רק הדרך ב-Google Maps)`)){a.lat=p.lat;a.lon=p.lon}
