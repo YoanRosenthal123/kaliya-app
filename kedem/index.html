@@ -70,6 +70,9 @@ summary{font-weight:700}[hidden]{display:none!important}
 <label for="actWhere">איפה (מקום ועיר)</label><input id="actWhere" maxlength="120" placeholder="למשל: גן הפעמון, ירושלים" required>
 <label for="actBring">מה להביא</label><textarea id="actBring" rows="3" maxlength="300" placeholder="למשל: מים, כובע, חולצת תנועה"></textarea>
 <button>הוספת פעולה</button></form>
+<form id="sayForm" hidden>
+<label for="sayText">הודעה לשבט</label><textarea id="sayText" rows="3" maxlength="500" placeholder="מה רוצים להגיד לכולם?"></textarea>
+<button>פרסום ההודעה</button></form>
 <p id="status" class="muted" role="status"></p>
 <button type="button" id="logout" class="alt" hidden>יציאה ממצב מדריך</button></details>
 <details class="card" id="pasteCard"><summary>📥 קיבלתי קישור לטיול</summary>
@@ -101,7 +104,7 @@ summary{font-weight:700}[hidden]{display:none!important}
 <button id="compass">הפעלת מצפן</button></section>
 <section class="card" id="msgCard" hidden><h2>📣 הודעה מהמדריך</h2><div id="msg" class="msg"></div></section>
 </div>
-<div id="actView" hidden><section class="card"><h2>🎯 הפעולות הקרובות</h2><div id="acts"></div></section></div>
+<div id="actView" hidden><section class="card" id="sayCard" hidden><h2>📣 הודעה מהמדריכים</h2><div id="say" class="msg"></div></section><section class="card"><h2>🎯 הפעולות הקרובות</h2><div id="acts"></div></section></div>
 <section class="card"><h2>🚑 חירום</h2><div class="calls">
 <a class="btn" href="tel:101">מד״א 101</a><a class="btn" href="tel:100">משטרה 100</a><a class="btn" href="tel:102">כבאות 102</a></div>
 <p class="muted">קודם כל מודיעים למדריך.</p></section>
@@ -264,7 +267,7 @@ async function publish(c){
 }
 function showLogin(){
   const act=mode==="act";$("login").hidden=!!token||!online;
-  $("form").hidden=act||(online&&!token);$("actForm").hidden=!act||!token;$("logout").hidden=!token;
+  $("form").hidden=act||(online&&!token);$("actForm").hidden=!act||!token;$("logout").hidden=!token;$("sayForm").hidden=!token;
   renderFood();renderEditors();renderActs();
 }
 $("login").onsubmit=async e=>{
@@ -345,6 +348,7 @@ async function sync(){
   try{
     const r=await fetch(`${FB.dbUrl}/trip.json`,{cache:"no-store"});if(!r.ok)return;
     const raw=await r.json();
+    showSay(str(raw?.say,500));
     acts=cleanActs(raw?.acts);write("kd-acts",acts);renderActs();
     const t=clean(raw);
     if(t){if(JSON.stringify(t)!==JSON.stringify(trip))setTrip(t)}
@@ -455,6 +459,20 @@ $("actForm").onsubmit=async e=>{
   }
   if(await saveAct(a.id,a))$("actForm").reset();
   }finally{button.disabled=false}
+};
+// A message to everyone, independent of any activity. Publishing an empty one removes it.
+function showSay(text){write("kd-say",text);$("say").textContent=text;$("sayCard").hidden=!text}
+showSay(str(read("kd-say",""),500));
+$("sayForm").onsubmit=async e=>{
+  e.preventDefault();const text=$("sayText").value.trim();
+  if(!text&&!confirm("למחוק את ההודעה הנוכחית?"))return;
+  $("status").textContent="שולח…";
+  try{
+    const r=await fetch(`${FB.dbUrl}/trip/say.json?auth=${token}`,text?{method:"PUT",body:JSON.stringify(text)}:{method:"DELETE"});
+    if(r.status===401||r.status===403){token="";showLogin();$("status").textContent="אין הרשאה. היכנסו שוב.";return}
+    if(!r.ok)throw 0;
+  }catch{$("status").textContent="לא נשלח. בדקו את החיבור ונסו שוב.";return}
+  await sync();$("status").textContent=text?"✅ ההודעה פורסמה":"ההודעה נמחקה";
 };
 function setMode(m){
   mode=m;write("kd-mode",m);$("tripView").hidden=m!=="trip";$("actView").hidden=m!=="act";
