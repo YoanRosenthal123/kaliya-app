@@ -38,9 +38,9 @@ summary{font-weight:700}[hidden]{display:none!important}
 </style>
 </head>
 <body>
-<header><h1>⛺ שבט קדם</h1><div>כל מה שצריך לטיול הבא</div></header>
+<header><h1>⛺ שבט קדם</h1><div>הפעולות הקרובות</div></header>
 <main>
-<nav class="tabs"><button id="tabTrip" type="button">🥾 מצב טיול</button><button id="tabAct" type="button">🎯 מצב פעולה</button></nav>
+<nav class="tabs" hidden><button id="tabTrip" type="button">🥾 מצב טיול</button><button id="tabAct" type="button">🎯 מצב פעולה</button></nav>
 <details class="card" id="coach"><summary>✏️ כניסת מדריך והוספת פרטים</summary>
 <form id="login" hidden>
 <label for="email">אימייל של המדריך</label><input id="email" type="email" dir="ltr" autocomplete="username" required>
@@ -68,13 +68,14 @@ summary{font-weight:700}[hidden]{display:none!important}
 <label for="actDate">תאריך הפעולה</label><input id="actDate" type="date" required>
 <label for="actTime">שעה</label><input id="actTime" type="time" required>
 <label for="actWhere">איפה (מקום ועיר)</label><input id="actWhere" maxlength="120" placeholder="למשל: גן הפעמון, ירושלים" required>
+<label for="actBring">מה להביא</label><textarea id="actBring" rows="3" maxlength="300" placeholder="למשל: מים, כובע, חולצת תנועה"></textarea>
 <button>הוספת פעולה</button></form>
 <p id="status" class="muted" role="status"></p>
 <button type="button" id="logout" class="alt" hidden>יציאה ממצב מדריך</button></details>
 <details class="card" id="pasteCard"><summary>📥 קיבלתי קישור לטיול</summary>
 <label for="paste">הדביקו כאן את הקישור או את כל ההודעה</label><input id="paste" dir="ltr">
 <button id="load">טעינת הטיול</button></details>
-<div id="tripView">
+<div id="tripView" hidden>
 <section class="card" id="tripCard"><h2>הטיול הבא</h2><div id="trip"></div></section>
 <section class="card" id="wxCard" hidden><h2>🌤️ מזג אוויר</h2><div id="wx"></div></section>
 <section class="card"><h2>🎒 רשימת ציוד</h2><div id="progress" class="muted"></div><div id="gear"></div>
@@ -106,7 +107,7 @@ summary{font-weight:700}[hidden]{display:none!important}
 <p class="muted">קודם כל מודיעים למדריך.</p></section>
 <button id="shareApp" type="button">📲 שיתוף האפליקציה לשבט</button>
 <p class="muted" id="shareMsg" role="status"></p>
-<p class="muted">האפליקציה נשמרת בטלפון ועובדת גם בלי קליטה. עדכונים ותחזית מגיעים כשיש אינטרנט.</p>
+<p class="muted">האפליקציה נשמרת בטלפון ועובדת גם בלי קליטה. עדכונים מגיעים כשיש אינטרנט.</p>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -416,16 +417,17 @@ function ways(a){
   return box;
 }
 function cleanActs(o){
-  return Object.entries(o&&typeof o==="object"?o:{}).map(([id,a])=>({id:str(a?.id??id,20),date:str(a?.date,10),time:str(a?.time,5),where:str(a?.where,120),lat:num(a?.lat),lon:num(a?.lon)}))
+  return Object.entries(o&&typeof o==="object"?o:{}).map(([id,a])=>({id:str(a?.id??id,20),date:str(a?.date,10),time:str(a?.time,5),where:str(a?.where,120),bring:str(a?.bring,300),lat:num(a?.lat),lon:num(a?.lon)}))
     .filter(a=>/^\d+$/.test(a.id)&&a.date&&a.where);
 }
-let acts=cleanActs(read("kd-acts",[])),mode=read("kd-mode","trip")==="act"?"act":"trip";
+let acts=cleanActs(read("kd-acts",[])),mode="act";
 function renderActs(){
   const next=acts.filter(a=>daysLeft(a.date)>=0).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
-  const same=a=>[a.date,a.time,a.where].join("|");
+  const same=a=>[a.date,a.time,a.where,a.bring].join("|");
   const shown=next.filter((a,i)=>next.findIndex(b=>same(b)===same(a))===i);
   $("acts").replaceChildren(...shown.map(a=>{
     const d=el("div",null,"act");d.append(el("b",`📅 ${niceDate(a.date)} בשעה ${a.time}`),el("div","📍 "+a.where),ways(a));
+    if(a.bring)d.append(el("div","🎒 להביא: "+a.bring,"msg"));
     if(token){const x=el("button","🗑️ מחיקה","alt");x.onclick=()=>{if(confirm("למחוק את הפעולה?"))(async()=>{for(const b of next.filter(b=>same(b)===same(a)))if(!await saveAct(b.id,null))break})()};d.append(x)}
     return d}));
   if(!next.length)$("acts").append(el("p","עדיין אין פעולות. כשהמדריך יוסיף הן יופיעו כאן.","muted"));
@@ -441,7 +443,7 @@ async function saveAct(id,a){
 }
 $("actForm").onsubmit=async e=>{
   e.preventDefault();
-  const a={id:String(Date.now()),date:$("actDate").value,time:$("actTime").value,where:$("actWhere").value.trim()};
+  const a={id:String(Date.now()),date:$("actDate").value,time:$("actTime").value,where:$("actWhere").value.trim(),bring:$("actBring").value.trim()};
   const button=e.target.querySelector("button");
   if(!a.where||button.disabled)return;
   button.disabled=true; // looking the place up takes a moment, so a second tap must not add it twice
