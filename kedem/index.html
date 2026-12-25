@@ -17,6 +17,7 @@ main{max-width:520px;margin:auto;padding:12px 12px 40px}
 .tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{margin:0;background:#e3e8dd;color:#1d2b21}
 .tabs button[aria-pressed=true]{background:#14477a;color:#fff}
 .act{padding:8px 0;border-bottom:1px solid #eee}.act b{display:block}.ways{display:flex;gap:8px}.ways a{margin-top:8px;padding:10px}
+.poll{border:3px solid #e8a317}
 .row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid #eee}
 .row b{text-align:left;overflow-wrap:anywhere}
 label{display:block;margin:10px 0 4px;font-weight:600}
@@ -73,11 +74,19 @@ summary{font-weight:700}[hidden]{display:none!important}
 <form id="sayForm" hidden>
 <label for="sayText">הודעה לשבט</label><textarea id="sayText" rows="3" maxlength="500" placeholder="מה רוצים להגיד לכולם?"></textarea>
 <button>פרסום ההודעה</button></form>
+<form id="pollForm" hidden>
+<label for="pollQ">📋 סקר: מה השאלה?</label><textarea id="pollQ" rows="2" maxlength="200" required placeholder="למשל: איפה נעשה את הפעולה?"></textarea>
+<label for="pollOpts">התשובות לבחירה (כל אחת בשורה)</label><textarea id="pollOpts" rows="3" required placeholder="גן הפעמון&#10;גן סאקר"></textarea>
+<button>שליחת הסקר</button>
+<button type="button" id="pollEnd" class="alt" hidden>סגירת הסקר</button></form>
 <p id="status" class="muted" role="status"></p>
 <button type="button" id="logout" class="alt" hidden>יציאה ממצב מדריך</button></details>
 <details class="card" id="pasteCard"><summary>📥 קיבלתי קישור לטיול</summary>
 <label for="paste">הדביקו כאן את הקישור או את כל ההודעה</label><input id="paste" dir="ltr">
 <button id="load">טעינת הטיול</button></details>
+<section class="card poll" id="pollCard" hidden><h2>📋 יש סקר! צריך לענות</h2><p id="pollText" class="msg"></p>
+<div id="pollAnswer"><label for="voter">השם הפרטי שלי</label><input id="voter" maxlength="15" autocomplete="given-name"></div>
+<div id="pollChoices"></div><p id="pollSay" class="muted" role="status"></p><div id="pollResults"></div></section>
 <div id="tripView" hidden>
 <section class="card" id="tripCard"><h2>הטיול הבא</h2><div id="trip"></div></section>
 <section class="card" id="wxCard" hidden><h2>🌤️ מזג אוויר</h2><div id="wx"></div></section>
@@ -268,7 +277,7 @@ async function publish(c){
 function showLogin(){
   const act=mode==="act";$("login").hidden=!!token||!online;
   $("form").hidden=act||(online&&!token);$("actForm").hidden=!act||!token;$("logout").hidden=!token;$("sayForm").hidden=!token;
-  renderFood();renderEditors();renderActs();
+  renderFood();renderEditors();renderActs();renderPoll();
 }
 $("login").onsubmit=async e=>{
   e.preventDefault();$("status").textContent="נכנס…";
@@ -349,6 +358,7 @@ async function sync(){
     const r=await fetch(`${FB.dbUrl}/trip.json`,{cache:"no-store"});if(!r.ok)return;
     const raw=await r.json();
     showSay(str(raw?.say,500));
+    poll=cleanPoll(raw?.poll);write("kd-poll",poll);syncVotes();
     acts=cleanActs(raw?.acts);write("kd-acts",acts);renderActs();
     const t=clean(raw);
     if(t){if(JSON.stringify(t)!==JSON.stringify(trip))setTrip(t)}
@@ -474,6 +484,66 @@ $("sayForm").onsubmit=async e=>{
   }catch{$("status").textContent="לא נשלח. בדקו את החיבור ונסו שוב.";return}
   await sync();$("status").textContent=text?"✅ ההודעה פורסמה":"ההודעה נמחקה";
 };
+// A poll from the counselor. It is stored under trip/poll. Votes go in the top-level "claims" branch,
+// where the database rules already let each phone write one entry of its own, as {uid, name:"choice|first name"}.
+function cleanPoll(o){
+  const options=Array.isArray(o?.options)?o.options.map(x=>str(x,60)).filter(Boolean).slice(0,8):[];
+  return o&&/^\d+$/.test(o.id)&&str(o.q,200)&&options.length>1?{id:o.id,q:str(o.q,200),options}:null;
+}
+let poll=cleanPoll(read("kd-poll",null)),votes={};
+const votesUrl=()=>`${FB.dbUrl.replace(/\/kedem$/,"")}/claims/kpoll_${poll.id}`;
+function renderPoll(){
+  $("pollCard").hidden=!online||!poll;$("pollForm").hidden=!token;$("pollEnd").hidden=!poll;
+  if(!poll)return;
+  $("pollText").textContent=poll.q;
+  const mine=read("kd-vote",null),chosen=mine?.id===poll.id?mine.choice:null;
+  $("pollChoices").replaceChildren(...poll.options.map((o,i)=>{
+    const b=el("button",(i===chosen?"✅ ":"")+o,i===chosen?"":"alt");b.type="button";b.onclick=()=>vote(i);return b}));
+  if(chosen!=null&&!$("pollSay").textContent)$("pollSay").textContent="תודה, עניתם. אפשר לשנות את התשובה.";
+  // only the counselor's screen shows who chose what
+  const box=$("pollResults");box.replaceChildren();
+  if(!token)return;
+  const list=Object.entries(votes).filter(([key,v])=>v?.uid===key).map(([,v])=>{const[i,...n]=str(v.name,20).split("|");return{i:+i,name:n.join("|")}});
+  box.append(el("h2",`תוצאות (${list.length})`));
+  poll.options.forEach((o,i)=>{const who=list.filter(v=>v.i===i).map(v=>v.name),d=el("div",null,"act");d.append(el("b",`${o}: ${who.length}`),el("div",who.join(", "),"muted"));box.append(d)});
+}
+async function syncVotes(){
+  renderPoll();if(!poll)return;
+  const id=poll.id;
+  try{const r=await fetch(votesUrl()+".json",{cache:"no-store"});if(!r.ok)return;const v=await r.json()||{};if(poll?.id===id){votes=v;renderPoll()}}catch{}
+}
+let voting=false;
+async function vote(choice){
+  const name=$("voter").value.trim().replace(/\|/g,""),say=m=>$("pollSay").textContent=m;
+  if(!name){say("קודם כתבו את השם שלכם");$("voter").focus();return}
+  if(voting)return;voting=true;say("שולח…");
+  try{
+    const auth=await kidToken(),uid=read("kd-uid",null);
+    const r=await fetch(`${votesUrl()}/${uid}.json?auth=${auth}`,{method:"PUT",body:JSON.stringify({uid,name:`${choice}|${name}`.slice(0,20)})});
+    if(!r.ok)throw 0;
+    write("kd-vote",{id:poll.id,choice});write("kd-name",name);say("תודה, התשובה נשלחה.");
+  }catch{say("לא נשלח. בדקו את החיבור ונסו שוב.")}
+  voting=false;syncVotes();
+}
+async function savePoll(next){
+  $("status").textContent="שולח…";
+  try{
+    const r=await fetch(`${FB.dbUrl}/trip/poll.json?auth=${token}`,next?{method:"PUT",body:JSON.stringify(next)}:{method:"DELETE"});
+    if(r.status===401||r.status===403){token="";showLogin();$("status").textContent="אין הרשאה. היכנסו שוב.";return false}
+    if(!r.ok)throw 0;
+  }catch{$("status").textContent="לא נשלח. בדקו את החיבור ונסו שוב.";return false}
+  votes={};$("pollSay").textContent="";await sync();$("status").textContent=next?"✅ הסקר נשלח":"הסקר נסגר";return true;
+}
+$("pollForm").onsubmit=async e=>{
+  e.preventDefault();
+  const next=cleanPoll({id:String(Date.now()),q:$("pollQ").value.trim(),options:$("pollOpts").value.split("\n").map(x=>x.trim())});
+  if(!next){$("status").textContent="צריך שאלה ולפחות שתי תשובות, כל אחת בשורה.";return}
+  if(poll&&!confirm("להחליף את הסקר הקודם?"))return;
+  if(await savePoll(next))$("pollForm").reset();
+};
+$("pollEnd").onclick=()=>{if(confirm("לסגור את הסקר?"))savePoll(null)};
+$("voter").value=str(read("kd-name",""),15);
+setInterval(()=>{if(online&&poll&&!document.hidden)syncVotes()},15000);
 function setMode(m){
   mode=m;write("kd-mode",m);$("tripView").hidden=m!=="trip";$("actView").hidden=m!=="act";
   $("tabTrip").setAttribute("aria-pressed",m==="trip");$("tabAct").setAttribute("aria-pressed",m==="act");
